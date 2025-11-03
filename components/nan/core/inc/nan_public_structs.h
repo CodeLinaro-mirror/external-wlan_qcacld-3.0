@@ -123,6 +123,22 @@ struct nan_band_config {
 };
 
 /**
+ * struct nan_change_conf_req {
+ * @psoc: Pointer to the psoc object
+ * @pdev: Pointer to the pdev object
+ * @vdev_id: vdev id
+ * @nan_conf: NAN configuration to be changed (internal struct, not kernel)
+ * @param_bit_map: bitmap identifying which params changed
+ */
+struct nan_change_conf_req {
+	struct wlan_objmgr_psoc *psoc;
+	struct wlan_objmgr_pdev *pdev;
+	uint8_t vdev_id;
+	struct nan_conf nan_conf;
+	uint32_t param_bit_map;
+};
+
+/**
  * struct nan_conf - Internal NAN configuration structure
  * @master_pref: Master preference value
  * @bands: Bitmask of bands to enable
@@ -181,11 +197,13 @@ enum nan_disable_req_type {
  * @NAN_GENERIC_REQ: Type for all the NAN requests other than enable/disable
  * @NAN_ENABLE_REQ: Request type for enabling the NAN Discovery
  * @NAN_DISABLE_REQ: Request type for disabling the NAN Discovery
+ * @NAN_CHANGE_CONF_REQ: Request type for changing NAN configuration
  */
 enum nan_discovery_msg_type {
 	NAN_GENERIC_REQ = 0,
 	NAN_ENABLE_REQ  = 1,
 	NAN_DISABLE_REQ = 2,
+	NAN_CHANGE_CONF_REQ = 3,
 };
 
 /**
@@ -851,6 +869,22 @@ struct nan_enable_rsp_params {
 	uint32_t mac_id;
 };
 #endif
+
+/**
+ * struct nan_change_conf_req - NAN request to change NAN configuration
+ * @psoc: Pointer to the psoc object
+ * @pdev: Pointer to the pdev object
+ * @vdev_id: vdev id
+ * @nan_conf: NAN configuration parameters
+ * @param_bit_map: bitmap of parameters that have changed
+ */
+struct nan_change_conf_req {
+	struct wlan_objmgr_psoc *psoc;
+	struct wlan_objmgr_pdev *pdev;
+	uint8_t vdev_id;
+	struct cfg80211_nan_conf nan_conf;
+	uint32_t param_bit_map;
+};
 
 /**
  * struct nan_datapath_end_rsp_event  - firmware response to ndp end request
