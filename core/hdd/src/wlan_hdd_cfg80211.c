@@ -890,6 +890,24 @@ static const struct ieee80211_iface_limit
 		.types = BIT(NL80211_IFTYPE_NAN),
 	},
 };
+
+#ifdef CFG80211_NAN_STANDARD_SUPPORT
+/* STA + STA + NAN combination */
+static const struct ieee80211_iface_limit
+	wlan_hdd_sta_sta_nan_iface_limit[] = {
+	{
+		/* STA + STA */
+		.max = 2,
+		.types = BIT(NL80211_IFTYPE_STATION)
+	},
+	{
+		/* NAN */
+		.max = 1,
+		.types = BIT(NL80211_IFTYPE_NAN),
+	},
+};
+#endif
+
 /* STA + NAN disc combination */
 static const struct ieee80211_iface_limit
 	wlan_hdd_sta_nan_iface_limit[] = {
@@ -1104,6 +1122,17 @@ static struct ieee80211_iface_combination
 		.n_limits = ARRAY_SIZE(wlan_hdd_sta_sta_sap_nan_iface_limit),
 		.beacon_int_infra_match = true,
 	},
+
+#ifdef CFG80211_NAN_STANDARD_SUPPORT
+	/* STA + STA + NAN */
+	{
+		.limits = wlan_hdd_sta_sta_nan_iface_limit,
+		.num_different_channels = 3,
+		.max_interfaces = 3,
+		.n_limits = ARRAY_SIZE(wlan_hdd_sta_sta_nan_iface_limit),
+		.beacon_int_infra_match = true,
+	},
+#endif
 	/* NAN + STA */
 	{
 		.limits = wlan_hdd_sta_nan_iface_limit,
@@ -28422,6 +28451,7 @@ static void wlan_hdd_update_iface_combination(struct hdd_context *hdd_ctx,
 	for (i = 0; i < num; i++) {
 		/* Filter for non-DBS targets */
 		if (!ucfg_policy_mgr_is_fw_supports_dbs(psoc) &&
+		    !wlan_hdd_is_iface_nan(i) &&
 		    (wlan_hdd_iface_combination[i].max_interfaces > 2 ||
 		     wlan_hdd_is_iface_sta_sta(i) ||
 		     wlan_hdd_is_iface_sap_sap(i) ||
