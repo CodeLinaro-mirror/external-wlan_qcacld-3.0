@@ -104,6 +104,7 @@ static inline int pld_pcie_fw_sim_request_irq(struct device *dev, int irq,
 	return 0;
 }
 
+/*
 static inline
 int pld_pcie_fw_sim_register_tsf_sync_time(struct device *dev,
 					   wlan_tsf_handler_t handler,
@@ -111,6 +112,7 @@ int pld_pcie_fw_sim_register_tsf_sync_time(struct device *dev,
 {
 	return 0;
 }
+*/
 
 static inline int pld_pcie_fw_sim_read_config_word(struct device *dev,
 						   int offset, uint16_t *val)

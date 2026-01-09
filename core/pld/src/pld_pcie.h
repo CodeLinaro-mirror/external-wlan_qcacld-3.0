@@ -808,7 +808,7 @@ static inline void *pld_pcie_smmu_get_domain(struct device *dev)
 static inline bool
 pld_pcie_smmu_s1_enabled(struct device *dev)
 {
-	return cnss_smmu_s1_enabled(dev);
+	return false; //cnss_smmu_s1_enabled(dev);
 }
 #else
 static inline void *pld_pcie_smmu_get_mapping(struct device *dev)
