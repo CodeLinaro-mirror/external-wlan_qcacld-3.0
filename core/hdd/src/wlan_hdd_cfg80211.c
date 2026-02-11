@@ -28786,6 +28786,7 @@ void wlan_hdd_update_wiphy(struct hdd_context *hdd_ctx)
 	wlan_hdd_set_ext_kek_kck_support(wiphy);
 	wlan_hdd_set_32bytes_kck_support(wiphy);
 	wlan_hdd_set_nan_secure_mode(wiphy);
+	hdd_nan_fill_wiphy_caps(hdd_ctx, &wiphy->nan_capa);
 	wlan_hdd_set_vlan_offload(hdd_ctx);
 	wlan_hdd_set_mfp_optional(wiphy);
 #if defined NL80211_EXT_FEATURE_PROBE_AP_SUPPORT

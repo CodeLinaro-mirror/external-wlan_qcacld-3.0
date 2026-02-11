@@ -29,6 +29,7 @@
 #include <net/cfg80211.h>
 #include <ani_global.h>
 #include "sme_api.h"
+#include "wma.h"
 #include "wlan_hdd_main.h"
 #include "wlan_hdd_nan.h"
 #include "osif_sync.h"
@@ -39,6 +40,10 @@
 #include "wlan_nan_api.h"
 #include "spatial_reuse_ucfg_api.h"
 #include <cdp_txrx_ctrl.h>
+#include "sme_nan_datapath.h"
+#ifdef WLAN_FEATURE_11AX
+#include "dot11f.h"
+#endif
 
 /**
  * wlan_hdd_nan_is_supported() - HDD NAN support query function
@@ -49,6 +54,21 @@
  *
  * Return: true if NAN is supported by the driver and firmware
  */
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+void hdd_nan_fill_wiphy_caps(struct hdd_context *hdd_ctx,
+			     struct wiphy_nan_capa *nan_capa)
+{
+	if (!hdd_ctx || !nan_capa)
+		return;
+
+	qdf_spin_lock_bh(&hdd_ctx->nan_caps_lock);
+	nan_capa->phy.ht = hdd_ctx->nan_caps.ht;
+	nan_capa->phy.vht = hdd_ctx->nan_caps.vht;
+	nan_capa->phy.he = hdd_ctx->nan_caps.he;
+	qdf_spin_unlock_bh(&hdd_ctx->nan_caps_lock);
+}
+#endif
+
 bool wlan_hdd_nan_is_supported(struct hdd_context *hdd_ctx)
 {
 	return cfg_nan_get_enable(hdd_ctx->psoc) &&
@@ -320,6 +340,465 @@ void hdd_ndp_update_peer_bw(uint8_t vdev_id, struct qdf_mac_addr *peer_mac,
 			break;
 		}
 	}
+}
+#endif
+
+#if defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+#ifdef WLAN_FEATURE_11AX
+/**
+ * hdd_nan_he_cap_from_dot11f() - Convert dot11f HE cap to kernel format
+ * @hdd_ctx: HDD context
+ * @he_cap_cfg: dot11f HE capability
+ * @out: output kernel HE cap elem
+ *
+ * Uses sme_nan_pack_he_cap() to generate the on-wire IE, then extracts
+ * MAC/PHY cap bytes into the kernel struct (truncated to kernel size).
+ *
+ * Return: None
+ */
+static void hdd_nan_he_cap_from_dot11f(struct hdd_context *hdd_ctx,
+				       const tDot11fIEhe_cap *he_cap_cfg,
+				       struct ieee80211_he_cap_elem *out)
+{
+	uint8_t buf[128];
+	uint32_t consumed = 0;
+	QDF_STATUS status;
+	const uint8_t *payload;
+	uint32_t copy_mac, copy_phy;
+
+	qdf_mem_zero(out, sizeof(*out));
+	if (!he_cap_cfg || !he_cap_cfg->present)
+		return;
+
+	status = sme_nan_pack_he_cap(he_cap_cfg,
+				     buf, sizeof(buf), &consumed);
+	if (QDF_IS_STATUS_ERROR(status) || consumed < 3)
+		return;
+
+	/* Element ID 255 = Extension Element, Extension ID 35 = HE Capabilities */
+	if (buf[0] != 255 || buf[2] != 35)
+		return;
+
+	payload = &buf[3];
+	/* Packed payload: 6 bytes MAC + 11 bytes PHY, but kernel may be smaller */
+	copy_mac = QDF_MIN((uint32_t)sizeof(out->mac_cap_info), 6U);
+	copy_phy = QDF_MIN((uint32_t)sizeof(out->phy_cap_info), 11U);
+
+	qdf_mem_copy(out->mac_cap_info, payload, copy_mac);
+	qdf_mem_copy(out->phy_cap_info, payload + 6, copy_phy);
+}
+
+static uint16_t hdd_nan_u16_from_u8_pair(const uint8_t u8_pair[1][2])
+{
+	uint16_t v;
+
+	qdf_mem_copy(&v, u8_pair, sizeof(v));
+	return v;
+}
+
+/**
+ * hdd_nan_he_merge_mcs_map() - Merge HE MCS maps (strict intersection)
+ * @a, @b, @c: per-band MCS maps (u16)
+ * @a_valid, @b_valid, @c_valid: whether each band is enabled
+ *
+ * HE MCS map encoding: 2 bits per NSS (0=0-7, 1=0-9, 2=0-11, 3=not supported)
+ * Strict intersection: if any enabled band says "not supported" or has lower
+ * MCS range, merged uses that.
+ *
+ * For disabled bands, use MCS 0-11 (0x2) as default so they don't restrict
+ * the intersection. This ensures that if NAN is disabled on one band but
+ * enabled on others, the enabled bands can still advertise their full
+ * capabilities.
+ *
+ * Return: merged u16 MCS map
+ */
+static uint16_t hdd_nan_he_merge_mcs_map(uint16_t a, bool a_valid,
+					 uint16_t b, bool b_valid,
+					 uint16_t c, bool c_valid)
+{
+	uint16_t out = 0;
+	int s;
+
+	for (s = 0; s < 8; s++) {
+		/* Use MCS 0-11 (0x2) as default for disabled bands */
+		uint8_t ca = a_valid ? ((a >> (2 * s)) & 0x3) : 0x2;
+		uint8_t cb = b_valid ? ((b >> (2 * s)) & 0x3) : 0x2;
+		uint8_t cc = c_valid ? ((c >> (2 * s)) & 0x3) : 0x2;
+		uint8_t merged;
+
+		if (ca == 0x3 || cb == 0x3 || cc == 0x3)
+			merged = 0x3;
+		else
+			merged = QDF_MIN(ca, QDF_MIN(cb, cc));
+
+		out |= ((uint16_t)merged) << (2 * s);
+	}
+
+	return out;
+}
+
+/**
+ * hdd_nan_build_he_per_band() - Build per-band HE cap from effective cfg
+ * @hdd_ctx: HDD context
+ * @he_cap_cfg: effective (FW ∩ host) HE cap for this band
+ * @out: output kernel HE cap
+ *
+ * Return: None
+ */
+static void hdd_nan_build_he_per_band(struct hdd_context *hdd_ctx,
+				      const tDot11fIEhe_cap *he_cap_cfg,
+				      struct ieee80211_sta_he_cap *out)
+{
+	qdf_mem_zero(out, sizeof(*out));
+	if (!he_cap_cfg || !he_cap_cfg->present)
+		return;
+
+	out->has_he = 1;
+	hdd_nan_he_cap_from_dot11f(hdd_ctx, he_cap_cfg, &out->he_cap_elem);
+
+	out->he_mcs_nss_supp.rx_mcs_80 = he_cap_cfg->rx_he_mcs_map_lt_80;
+	out->he_mcs_nss_supp.tx_mcs_80 = he_cap_cfg->tx_he_mcs_map_lt_80;
+	out->he_mcs_nss_supp.rx_mcs_160 =
+		hdd_nan_u16_from_u8_pair(he_cap_cfg->rx_he_mcs_map_160);
+	out->he_mcs_nss_supp.tx_mcs_160 =
+		hdd_nan_u16_from_u8_pair(he_cap_cfg->tx_he_mcs_map_160);
+	out->he_mcs_nss_supp.rx_mcs_80p80 =
+		hdd_nan_u16_from_u8_pair(he_cap_cfg->rx_he_mcs_map_80_80);
+	out->he_mcs_nss_supp.tx_mcs_80p80 =
+		hdd_nan_u16_from_u8_pair(he_cap_cfg->tx_he_mcs_map_80_80);
+
+	/* PPE disabled for merged NAN PHY (safe default) */
+	qdf_mem_zero(out->ppe_thres, sizeof(out->ppe_thres));
+}
+
+/**
+ * hdd_nan_merge_he_strict() - Merge HE caps across bands (strict intersection)
+ * @he2, @he5, @he6: per-band HE caps
+ * @en2, @en5, @en6: whether each band is NAN-enabled
+ * @out: merged HE cap
+ *
+ * Strict intersection: capability is advertised only if supported on all
+ * enabled bands.
+ *
+ * Return: None
+ */
+static void hdd_nan_merge_he_strict(const struct ieee80211_sta_he_cap *he2,
+				    bool en2,
+				    const struct ieee80211_sta_he_cap *he5,
+				    bool en5,
+				    const struct ieee80211_sta_he_cap *he6,
+				    bool en6,
+				    struct ieee80211_sta_he_cap *out)
+{
+	int i;
+	bool v2 = en2 && he2 && he2->has_he;
+	bool v5 = en5 && he5 && he5->has_he;
+	bool v6 = en6 && he6 && he6->has_he;
+
+	qdf_mem_zero(out, sizeof(*out));
+	out->has_he = (v2 || !en2) && (v5 || !en5) && (v6 || !en6);
+	if (!out->has_he)
+		return;
+
+	/* Start from first enabled band, then AND with others */
+	if (en2 && v2) {
+		qdf_mem_copy(&out->he_cap_elem, &he2->he_cap_elem,
+			     sizeof(out->he_cap_elem));
+	} else if (en5 && v5) {
+		qdf_mem_copy(&out->he_cap_elem, &he5->he_cap_elem,
+			     sizeof(out->he_cap_elem));
+	} else if (en6 && v6) {
+		qdf_mem_copy(&out->he_cap_elem, &he6->he_cap_elem,
+			     sizeof(out->he_cap_elem));
+	}
+
+	if (en5 && v5) {
+		for (i = 0; i < (int)sizeof(out->he_cap_elem.mac_cap_info); i++)
+			out->he_cap_elem.mac_cap_info[i] &=
+				he5->he_cap_elem.mac_cap_info[i];
+		for (i = 0; i < (int)sizeof(out->he_cap_elem.phy_cap_info); i++)
+			out->he_cap_elem.phy_cap_info[i] &=
+				he5->he_cap_elem.phy_cap_info[i];
+	}
+	if (en6 && v6) {
+		for (i = 0; i < (int)sizeof(out->he_cap_elem.mac_cap_info); i++)
+			out->he_cap_elem.mac_cap_info[i] &=
+				he6->he_cap_elem.mac_cap_info[i];
+		for (i = 0; i < (int)sizeof(out->he_cap_elem.phy_cap_info); i++)
+			out->he_cap_elem.phy_cap_info[i] &=
+				he6->he_cap_elem.phy_cap_info[i];
+	}
+
+	/* Merge MCS maps per 2-bit NSS field */
+	out->he_mcs_nss_supp.rx_mcs_80 = hdd_nan_he_merge_mcs_map(
+		v2 ? he2->he_mcs_nss_supp.rx_mcs_80 : 0, v2,
+		v5 ? he5->he_mcs_nss_supp.rx_mcs_80 : 0, v5,
+		v6 ? he6->he_mcs_nss_supp.rx_mcs_80 : 0, v6);
+	out->he_mcs_nss_supp.tx_mcs_80 = hdd_nan_he_merge_mcs_map(
+		v2 ? he2->he_mcs_nss_supp.tx_mcs_80 : 0, v2,
+		v5 ? he5->he_mcs_nss_supp.tx_mcs_80 : 0, v5,
+		v6 ? he6->he_mcs_nss_supp.tx_mcs_80 : 0, v6);
+	out->he_mcs_nss_supp.rx_mcs_160 = hdd_nan_he_merge_mcs_map(
+		v2 ? he2->he_mcs_nss_supp.rx_mcs_160 : 0, v2,
+		v5 ? he5->he_mcs_nss_supp.rx_mcs_160 : 0, v5,
+		v6 ? he6->he_mcs_nss_supp.rx_mcs_160 : 0, v6);
+	out->he_mcs_nss_supp.tx_mcs_160 = hdd_nan_he_merge_mcs_map(
+		v2 ? he2->he_mcs_nss_supp.tx_mcs_160 : 0, v2,
+		v5 ? he5->he_mcs_nss_supp.tx_mcs_160 : 0, v5,
+		v6 ? he6->he_mcs_nss_supp.tx_mcs_160 : 0, v6);
+	out->he_mcs_nss_supp.rx_mcs_80p80 = hdd_nan_he_merge_mcs_map(
+		v2 ? he2->he_mcs_nss_supp.rx_mcs_80p80 : 0, v2,
+		v5 ? he5->he_mcs_nss_supp.rx_mcs_80p80 : 0, v5,
+		v6 ? he6->he_mcs_nss_supp.rx_mcs_80p80 : 0, v6);
+	out->he_mcs_nss_supp.tx_mcs_80p80 = hdd_nan_he_merge_mcs_map(
+		v2 ? he2->he_mcs_nss_supp.tx_mcs_80p80 : 0, v2,
+		v5 ? he5->he_mcs_nss_supp.tx_mcs_80p80 : 0, v5,
+		v6 ? he6->he_mcs_nss_supp.tx_mcs_80p80 : 0, v6);
+
+	/* PPE disabled for merged NAN PHY */
+	qdf_mem_zero(out->ppe_thres, sizeof(out->ppe_thres));
+}
+
+static void hdd_nan_populate_he_caps(struct hdd_context *hdd_ctx,
+				     struct wma_tgt_cfg *cfg,
+				     struct ieee80211_sta_he_cap *he,
+				     bool enable_2g, bool enable_5g,
+				     bool enable_6g)
+{
+	struct ieee80211_sta_he_cap he2 = {0}, he5 = {0}, he6 = {0};
+
+	if (enable_2g && cfg->he_cap_2g.present)
+		hdd_nan_build_he_per_band(hdd_ctx, &cfg->he_cap_2g,
+					  &he2);
+	if (enable_5g && cfg->he_cap_5g.present)
+		hdd_nan_build_he_per_band(hdd_ctx, &cfg->he_cap_5g,
+					  &he5);
+	if (enable_6g && cfg->he_cap_5g.present)
+		/*
+		 * If 6G specific cap isn't present, reuse 5G as
+		 * conservative fallback
+		 */
+		hdd_nan_build_he_per_band(hdd_ctx, &cfg->he_cap_5g,
+					  &he6);
+
+	hdd_nan_merge_he_strict(&he2, enable_2g, &he5, enable_5g,
+				&he6, enable_6g, he);
+
+	/*
+	 * PPE thresholds not available via service-ready here;
+	 * advertise none (len=0).
+	 */
+	qdf_mem_zero(he->ppe_thres, sizeof(he->ppe_thres));
+}
+#else
+static void hdd_nan_populate_he_caps(struct hdd_context *hdd_ctx,
+				     struct wma_tgt_cfg *cfg,
+				     struct ieee80211_sta_he_cap *he,
+				     bool enable_2g, bool enable_5g,
+				     bool enable_6g)
+{
+	qdf_mem_zero(he, sizeof(*he));
+}
+#endif /* WLAN_FEATURE_11AX */
+
+/**
+ * hdd_populate_nan_phy_caps() - Populate NAN PHY capabilities (HT/VHT/HE)
+ * @hdd_ctx: HDD context
+ * @cfg: effective target config (FW ∩ host)
+ * @nan_phy: output NAN PHY caps (HT/VHT/HE)
+ * @enable_2g: whether NAN operates on 2.4 GHz
+ * @enable_5g: whether NAN operates on 5 GHz
+ * @enable_6g: whether NAN operates on 6 GHz
+ *
+ * Builds a single merged PHY capability view for NAN/NDI by strict
+ * intersection across all enabled bands. This ensures advertised caps
+ * work on all bands NAN may choose.
+ *
+ * NOTE: This does NOT read from wiphy->bands[]; it uses the effective
+ * (FW ∩ host) capability state already computed by the driver.
+ *
+ * Return: None
+ */
+/*
+ * FW provides caps in service ready event; driver intersects with own caps
+ * before advertising to kernel [FR_NDP_R5_HLD | Word], [FR_NDP_R5_HLD (1) | Word]
+ *
+ * Populate and cache NAN/NDI PHY capabilities (HT/VHT/HE) based on effective
+ * target caps (WMA already intersects FW with host policy). Store results in
+ * hdd_ctx->nan_caps for use when advertising to cfg80211/mac80211.
+ */
+#if defined(CONFIG_BAND_6GHZ) && (defined(CFG80211_6GHZ_BAND_SUPPORTED) || (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)))
+static bool hdd_nan_is_6g_enabled(struct hdd_context *hdd_ctx)
+{
+	return !!(hdd_ctx->iftype_data_6g);
+}
+#else
+static bool hdd_nan_is_6g_enabled(struct hdd_context *hdd_ctx)
+{
+	return false;
+}
+#endif
+
+static u8 hdd_nan_map_mpdu_density_to_code(u32 dens_us)
+{
+	u32 q;
+
+	/* ieee80211_sta_ht_cap.ampdu_density encoding:
+	 * 0: 0us, 1: 0.25us, 2: 0.5us, 3: 1us, 4: 2us, 5: 4us, 6: 8us, 7: 16us
+	 */
+	if (dens_us == 0)
+		return IEEE80211_HT_MPDU_DENSITY_NONE;
+	/* work in quarter-microsecond units */
+	q = dens_us * 4;
+	if (q <= 1)  return IEEE80211_HT_MPDU_DENSITY_0_25;
+	if (q <= 2)  return IEEE80211_HT_MPDU_DENSITY_0_5;
+	if (q <= 4)  return IEEE80211_HT_MPDU_DENSITY_1;
+	if (q <= 8)  return IEEE80211_HT_MPDU_DENSITY_2;
+	if (q <= 16) return IEEE80211_HT_MPDU_DENSITY_4;
+	if (q <= 32) return IEEE80211_HT_MPDU_DENSITY_8;
+	return IEEE80211_HT_MPDU_DENSITY_16;
+}
+
+static u16 hdd_nan_intersect_vht_mcs_map(u16 fw_map, u16 drv_map)
+{
+	u16 out = 0;
+	int nss;
+
+	for (nss = 0; nss < 8; nss++) {
+		u16 shift = nss * 2;
+		u16 a = (fw_map >> shift) & 0x3;
+		u16 b = (drv_map >> shift) & 0x3;
+		u16 c;
+		if (a == 3 || b == 3)
+			c = 3;
+		else
+			c = (a < b) ? a : b;
+		out |= (c & 0x3) << shift;
+	}
+	return out;
+}
+
+void hdd_populate_nan_phy_caps(struct hdd_context *hdd_ctx, struct wma_tgt_cfg *cfg)
+{
+	struct ieee80211_sta_ht_cap *ht;
+	struct ieee80211_sta_vht_cap *vht;
+	struct ieee80211_sta_he_cap *he;
+	bool enable_2g, enable_5g, enable_6g;
+
+	if (!hdd_ctx || !cfg)
+		return;
+
+	qdf_spin_lock_bh(&hdd_ctx->nan_caps_lock);
+
+	ht = &hdd_ctx->nan_caps.ht;
+	vht = &hdd_ctx->nan_caps.vht;
+	he = &hdd_ctx->nan_caps.he;
+
+	qdf_mem_zero(&hdd_ctx->nan_caps, sizeof(hdd_ctx->nan_caps));
+
+	/* Determine enabled NAN bands from hdd_ctx->config and target caps */
+	enable_2g = hdd_is_2g_supported(hdd_ctx);
+	enable_5g = hdd_is_5g_supported(hdd_ctx);
+	enable_6g = hdd_nan_is_6g_enabled(hdd_ctx);
+
+	/* HT intersection and population */
+	{
+		u16 drv_ht_mask =
+			IEEE80211_HT_CAP_LDPC_CODING |
+			IEEE80211_HT_CAP_SUP_WIDTH_20_40 |
+			IEEE80211_HT_CAP_SGI_20 |
+			IEEE80211_HT_CAP_SGI_40 |
+			IEEE80211_HT_CAP_DSSSCCK40 |
+			IEEE80211_HT_CAP_RX_STBC |
+			IEEE80211_HT_CAP_TX_STBC;
+
+		u16 final_ht = 0;
+		/* cfg->ht_cap is already effective FW∩host; use union across bands */
+		if (enable_2g)
+			final_ht |= (u16)(cfg->ht_cap.ht_rx_ldpc ? IEEE80211_HT_CAP_LDPC_CODING : 0) |
+				    (u16)(cfg->ht_cap.ht_sgi_20 ? IEEE80211_HT_CAP_SGI_20 : 0) |
+				    (u16)(cfg->ht_cap.ht_sgi_40 ? IEEE80211_HT_CAP_SGI_40 : 0) |
+				    (u16)(cfg->ht_cap.ht_rx_stbc ? IEEE80211_HT_CAP_RX_STBC : 0) |
+				    (u16)(cfg->ht_cap.ht_tx_stbc ? IEEE80211_HT_CAP_TX_STBC : 0);
+		if (enable_5g || enable_6g)
+			final_ht |= (u16)(cfg->ht_cap.ht_rx_ldpc ? IEEE80211_HT_CAP_LDPC_CODING : 0) |
+				    (u16)(cfg->ht_cap.ht_sgi_20 ? IEEE80211_HT_CAP_SGI_20 : 0) |
+				    (u16)(cfg->ht_cap.ht_sgi_40 ? IEEE80211_HT_CAP_SGI_40 : 0) |
+				    (u16)(cfg->ht_cap.ht_rx_stbc ? IEEE80211_HT_CAP_RX_STBC : 0) |
+				    (u16)(cfg->ht_cap.ht_tx_stbc ? IEEE80211_HT_CAP_TX_STBC : 0);
+
+		final_ht &= drv_ht_mask;
+
+		ht->ht_supported = (final_ht != 0);
+		if (ht->ht_supported) {
+			ht->cap = cpu_to_le16(final_ht);
+			/* A-MPDU factor: use a conservative default if host policy doesn't provide */
+			ht->ampdu_factor = IEEE80211_HT_MAX_AMPDU_64K;
+			/* A-MPDU density: derive from effective mpdu_density (microseconds) */
+			ht->ampdu_density = hdd_nan_map_mpdu_density_to_code(cfg->ht_cap.mpdu_density);
+
+			/* HT MCS: conservative single-stream MCS0-7 */
+			qdf_mem_zero(&ht->mcs, sizeof(ht->mcs));
+			for (i = 0; i < hdd_ctx->num_rf_chains
+				    && i < IEEE80211_HT_MCS_MASK_LEN; i++)
+				ht->mcs.rx_mask[0] = 0xFF;
+
+			ht->mcs.tx_params = IEEE80211_HT_MCS_TX_DEFINED;
+			ht->mcs.rx_highest =
+				cpu_to_le16(150 * hdd_ctx->num_rf_chains);
+		} else {
+			qdf_mem_zero(ht, sizeof(*ht));
+		}
+	}
+
+	/* VHT intersection and population */
+	{
+		u32 drv_vht_mask =
+			IEEE80211_VHT_CAP_MAX_MPDU_LENGTH_11454 |
+			IEEE80211_VHT_CAP_SHORT_GI_80 |
+			IEEE80211_VHT_CAP_SHORT_GI_160 |
+			IEEE80211_VHT_CAP_RXLDPC |
+			IEEE80211_VHT_CAP_TXSTBC |
+			IEEE80211_VHT_CAP_RXSTBC_MASK |
+			IEEE80211_VHT_CAP_SU_BEAMFORMER_CAPABLE |
+			IEEE80211_VHT_CAP_SU_BEAMFORMEE_CAPABLE;
+		u16 drv_mcs_map =
+			((0x1 << 0) |  /* NSS1: up to 9 */ \
+			 (0x3 << 2) | (0x3 << 4) | (0x3 << 6) | (0x3 << 8) | \
+			 (0x3 << 10) | (0x3 << 12) | (0x3 << 14)); /* others unsupported */
+
+		u32 final_vht = 0;
+		u16 fw_mcs = (u16)(cfg->vht_cap.vht_supp_mcs & 0xFFFF);
+		u16 mcs = hdd_nan_intersect_vht_mcs_map(fw_mcs, drv_mcs_map);
+
+		/* cfg->vht_cap is already effective FW∩host */
+		final_vht = cfg->vht_cap.vht_short_gi_80 ? IEEE80211_VHT_CAP_SHORT_GI_80 : 0;
+		final_vht |= cfg->vht_cap.vht_short_gi_160 ? IEEE80211_VHT_CAP_SHORT_GI_160 : 0;
+		final_vht |= cfg->vht_cap.vht_rx_ldpc ? IEEE80211_VHT_CAP_RXLDPC : 0;
+		final_vht |= cfg->vht_cap.vht_tx_stbc ? IEEE80211_VHT_CAP_TXSTBC : 0;
+		final_vht |= cfg->vht_cap.vht_rx_stbc ? IEEE80211_VHT_CAP_RXSTBC_MASK : 0;
+		final_vht |= cfg->vht_cap.vht_su_bformer ? IEEE80211_VHT_CAP_SU_BEAMFORMER_CAPABLE : 0;
+		final_vht |= cfg->vht_cap.vht_su_bformee ? IEEE80211_VHT_CAP_SU_BEAMFORMEE_CAPABLE : 0;
+
+		final_vht &= drv_vht_mask;
+
+		vht->vht_supported = (final_vht != 0) || (mcs != 0xFFFF);
+		if (vht->vht_supported) {
+			vht->cap = cpu_to_le32(final_vht);
+			qdf_mem_zero(&vht->vht_mcs, sizeof(vht->vht_mcs));
+			vht->vht_mcs.rx_mcs_map = cpu_to_le16(mcs);
+			vht->vht_mcs.tx_mcs_map = cpu_to_le16(mcs);
+			/* rx_highest/tx_highest left 0; not bounded here */
+		} else {
+			qdf_mem_zero(vht, sizeof(*vht));
+		}
+	}
+
+	/* HE intersection and population */
+	hdd_nan_populate_he_caps(hdd_ctx, cfg, he,
+				 enable_2g, enable_5g, enable_6g);
+
+	qdf_spin_unlock_bh(&hdd_ctx->nan_caps_lock);
 }
 #endif
 #endif
