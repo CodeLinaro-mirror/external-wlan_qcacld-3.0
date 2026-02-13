@@ -1442,6 +1442,61 @@ static void wlan_hdd_set_nan_if_type(struct hdd_adapter *adapter)
 }
 #endif
 
+#ifdef NL80211_IFTYPE_NAN_DATA
+/**
+ * hdd_nl_to_qdf_nan_data_iface_type() - Convert NL80211_IFTYPE_NAN_DATA
+ * to QDF interface type
+ * @nl_type: nl80211 interface type
+ * @out_qdf_type: output QDF interface type
+ *
+ * This function converts NL80211_IFTYPE_NAN_DATA to QDF_NDI_MODE.
+ * This is conditionally compiled based on kernel support for
+ * NL80211_IFTYPE_NAN_DATA.
+ *
+ * Return: QDF_STATUS_SUCCESS if conversion successful,
+ *         QDF_STATUS_E_INVAL otherwise
+ */
+static QDF_STATUS
+hdd_nl_to_qdf_nan_data_iface_type(enum nl80211_iftype nl_type,
+				  enum QDF_OPMODE *out_qdf_type)
+{
+	struct hdd_context *hdd_ctx = cds_get_context(QDF_MODULE_ID_HDD);
+
+	if (!hdd_ctx) {
+		hdd_err("hdd ctx is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	if (nl_type == NL80211_IFTYPE_NAN_DATA) {
+		if (!ucfg_nan_is_fw_support_standard_mode(hdd_ctx->psoc))
+			return QDF_STATUS_E_INVAL;
+		*out_qdf_type = QDF_NDI_MODE;
+		return QDF_STATUS_SUCCESS;
+	}
+
+	return QDF_STATUS_E_INVAL;
+}
+#else
+static inline QDF_STATUS
+hdd_nl_to_qdf_nan_data_iface_type(enum nl80211_iftype nl_type,
+				  enum QDF_OPMODE *out_qdf_type)
+{
+	return QDF_STATUS_E_INVAL;
+}
+#endif
+
+#ifdef NL80211_IFTYPE_NAN_DATA
+static void wlan_hdd_set_nan_data_if_type(struct hdd_adapter *adapter)
+{
+	adapter->wdev.iftype = NL80211_IFTYPE_NAN_DATA;
+}
+#else
+static void wlan_hdd_set_nan_data_if_type(struct hdd_adapter *adapter)
+{
+	adapter->wdev.iftype = NL80211_IFTYPE_STATION;
+}
+#endif
+
 QDF_STATUS hdd_nl_to_qdf_iface_type(enum nl80211_iftype nl_type,
 				    enum QDF_OPMODE *out_qdf_type)
 {
@@ -1485,6 +1540,12 @@ QDF_STATUS hdd_nl_to_qdf_iface_type(enum nl80211_iftype nl_type,
 		}
 		fallthrough;
 	default:
+		/* Check if it's NAN_DATA type */
+		status = hdd_nl_to_qdf_nan_data_iface_type(nl_type,
+							   out_qdf_type);
+		if (QDF_IS_STATUS_SUCCESS(status))
+			break;
+
 		status = wlan_hdd_convert_nan_type(nl_type, out_qdf_type);
 		if (QDF_IS_STATUS_SUCCESS(status))
 			break;
@@ -10159,6 +10220,8 @@ struct hdd_adapter *hdd_open_adapter(struct hdd_context *hdd_ctx,
 			adapter->wdev.iftype = NL80211_IFTYPE_MONITOR;
 		else if (QDF_NAN_DISC_MODE == session_type)
 			wlan_hdd_set_nan_if_type(adapter);
+		else if (QDF_NDI_MODE == session_type)
+			wlan_hdd_set_nan_data_if_type(adapter);
 		else
 			adapter->wdev.iftype = NL80211_IFTYPE_STATION;
 
