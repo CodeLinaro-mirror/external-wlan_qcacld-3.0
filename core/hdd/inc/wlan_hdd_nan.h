@@ -135,6 +135,18 @@ int wlan_hdd_cfg80211_nan_set_local_sched(struct wiphy *wiphy,
 int wlan_hdd_cfg80211_nan_set_peer_sched(struct wiphy *wiphy,
 					 struct wireless_dev *wdev,
 					 struct cfg80211_nan_peer_sched *sched);
+
+/**
+ * wlan_hdd_cfg80211_nan_peer_params() - Set NAN peer params
+ * @wiphy: Wireless hardware description
+ * @wdev: Wireless device
+ * @params: NAN peer params configuration
+ *
+ * Return: 0 on success, negative errno on failure
+ */
+int wlan_hdd_cfg80211_nan_peer_params(struct wiphy *wiphy,
+				      struct wireless_dev *wdev,
+				      struct station_parameters *params);
 #endif
 
 #define FEATURE_NAN_VENDOR_COMMANDS					\

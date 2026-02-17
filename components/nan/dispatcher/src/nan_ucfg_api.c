@@ -1936,4 +1936,9 @@ QDF_STATUS ucfg_nan_set_peer_schedule(struct nan_peer_sched_params *params)
 {
 	return nan_set_peer_schedule(params);
 }
-#endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
+
+QDF_STATUS ucfg_nan_req_peer_params(struct nan_peer_params_req *req)
+{
+	return nan_req_peer_params(req);
+}
+#endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */

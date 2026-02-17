@@ -669,6 +669,16 @@ QDF_STATUS ucfg_nan_set_local_schedule(struct nan_local_sched_params *params);
  * Return: QDF_STATUS
  */
 QDF_STATUS ucfg_nan_set_peer_schedule(struct nan_peer_sched_params *params);
+
+/**
+ * ucfg_nan_req_peer_params() - Send NAN peer parameters request
+ * @req: pointer to peer parameters request
+ *
+ * This function sends NAN peer parameters configuration to firmware
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS ucfg_nan_req_peer_params(struct nan_peer_params_req *req);
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
 #ifdef NDP_TX_BW_FLOW_CTRL

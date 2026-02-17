@@ -268,6 +268,8 @@ enum nan_datapath_msg_type {
 	NAN_LOCAL_SCHEDULE_RSP       = 0x21,
 	NAN_PEER_SCHEDULE_REQ        = 0x22,
 	NAN_PEER_SCHEDULE_RSP        = 0x23,
+	NAN_PEER_PARAMS_REQ          = 0x24,
+	NAN_PEER_PARAMS_RSP          = 0x25,
 };
 
 /**
@@ -1039,6 +1041,52 @@ struct nan_peer_sched_params {
  * @reason: Failure reason (if status != success)
  */
 struct nan_peer_sched_rsp {
+	struct wlan_objmgr_psoc *psoc;
+	uint8_t vdev_id;
+	uint32_t status;
+};
+
+/**
+ * enum NAN_PEER_PARAMS_FLAGS - NAN peer flags
+ * @NAN_PEER_FLAG_PMF: Protected Management Frame
+ * @NAN_PEER_FLAG_AUTHENTICATED: Authenticated
+ * @NAN_PEER_FLAG_ASSOCIATED: Associated
+ * @NAN_PEER_FLAG_AUTHORIZED: Authorized
+ */
+typedef enum {
+	NAN_PEER_FLAG_PMF           = 0x01,
+	NAN_PEER_FLAG_AUTHENTICATED = 0x02,
+	NAN_PEER_FLAG_ASSOCIATED    = 0x04,
+	NAN_PEER_FLAG_AUTHORIZED    = 0x08,
+} NAN_PEER_PARAMS_FLAGS;
+
+/**
+ * struct nan_peer_params_req - NAN peer parameters request
+ * @vdev_id: vdev ID
+ * @psoc: PSOC object
+ * @peer_addr: MAC address of the peer
+ * @peer_flags: Flags to enable/disable features
+ * @peer_cap_len: Length of peer capability
+ * @peer_cap: Peer capability data
+ */
+struct nan_peer_params_req {
+	uint8_t vdev_id;
+	struct wlan_objmgr_psoc *psoc;
+	struct qdf_mac_addr peer_nmi_addr;
+	struct qdf_mac_addr peer_ndi_mac_addr;
+	uint32_t peer_flags;
+	uint32_t peer_cap_len;
+	uint8_t peer_cap[]; /* Variable length array */
+};
+
+/**
+ * struct nan_peer_params_rsp - NAN peer parameters response
+ * @psoc: PSOC object pointer
+ * @vdev_id: VDEV ID
+ * @status: Response status
+ * @reason: Failure reason (if status != success)
+ */
+struct nan_peer_params_rsp {
 	struct wlan_objmgr_psoc *psoc;
 	uint8_t vdev_id;
 	uint32_t status;

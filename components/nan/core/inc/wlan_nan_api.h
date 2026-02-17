@@ -247,6 +247,30 @@ QDF_STATUS nan_disable_cleanup(struct wlan_objmgr_psoc *psoc);
 QDF_STATUS nan_set_local_schedule(struct nan_local_sched_params *params);
 
 /**
+ * nan_set_peer_schedule() - Set NAN peer schedule
+ * @params: Pointer to NAN peer schedule parameters
+ *
+ * This function is the core implementation for setting NAN peer schedule.
+ * It posts a message to the scheduler which will be processed by the NAN
+ * component.
+ *
+ * Return: QDF_STATUS - Success or appropriate error code
+ */
+QDF_STATUS nan_set_peer_schedule(struct nan_peer_sched_params *params);
+
+/**
+ * nan_req_peer_params() - Request NAN peer parameters
+ * @req: Pointer to NAN peer parameters request
+ *
+ * This function is the core implementation for requesting NAN peer parameters.
+ * It posts a message to the scheduler which will be processed by the NAN
+ * component.
+ *
+ * Return: QDF_STATUS - Success or appropriate error code
+ */
+QDF_STATUS nan_req_peer_params(struct nan_peer_params_req *req);
+
+/**
  * wlan_nan_is_beamforming_supported- Get support for beamforing
  * @psoc: pointer to psoc object
  *

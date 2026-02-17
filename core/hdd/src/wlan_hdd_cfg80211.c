@@ -33225,9 +33225,37 @@ static int __wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 		}
 	}
 #endif
+
 	hdd_exit();
 	return status;
 }
+
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
+					      struct net_device *dev,
+					      struct station_parameters *params,
+					      int *errno)
+{
+	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
+
+	if (adapter->device_mode == QDF_NAN_DISC_MODE) {
+		*errno = wlan_hdd_cfg80211_nan_peer_params(wiphy,
+							   &adapter->wdev,
+							   params);
+		return true;
+	}
+
+	return false;
+}
+#else
+static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
+					      struct net_device *dev,
+					      struct station_parameters *params,
+					      int *errno)
+{
+	return false;
+}
+#endif
 
 /**
  * wlan_hdd_cfg80211_add_station() - add station
@@ -33289,6 +33317,11 @@ static int wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 	errno = osif_vdev_sync_op_start(dev, &vdev_sync);
 	if (errno)
 		return errno;
+
+	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno)) {
+		osif_vdev_sync_op_stop(vdev_sync);
+		return errno;
+	}
 
 	errno = __wlan_hdd_cfg80211_add_station(wiphy, dev, mac, params);
 

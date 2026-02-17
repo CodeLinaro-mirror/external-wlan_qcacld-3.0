@@ -1228,6 +1228,81 @@ static QDF_STATUS target_if_nan_peer_schedule_req(
 
 	return wmi_unified_nan_peer_schedule_cmd_send(wmi_handle, req);
 }
+
+static int target_if_nan_peer_params_cnf_handler(ol_scn_t scn,
+						 uint8_t *data,
+						 uint32_t data_len)
+{
+	QDF_STATUS status;
+	struct wlan_objmgr_psoc *psoc;
+	struct wmi_unified *wmi_handle;
+	struct scheduler_msg msg = {0};
+	struct nan_peer_params_rsp *rsp;
+
+	psoc = target_if_get_psoc_from_scn_hdl(scn);
+	if (!psoc) {
+		target_if_err("psoc is null");
+		return -EINVAL;
+	}
+
+	wmi_handle = get_wmi_unified_hdl_from_psoc(psoc);
+	if (!wmi_handle) {
+		target_if_err("wmi_handle is null");
+		return -EINVAL;
+	}
+
+	rsp = qdf_mem_malloc(sizeof(*rsp));
+	if (!rsp)
+		return -ENOMEM;
+
+	status = wmi_extract_nan_peer_params_cnf(wmi_handle, data, rsp);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		target_if_err("parsing of event failed, %d", status);
+		qdf_mem_free(rsp);
+		return -EINVAL;
+	}
+
+	/* Populate psoc field */
+	rsp->psoc = psoc;
+
+	msg.bodyptr = rsp;
+	msg.type = NAN_PEER_PARAMS_RSP;
+	msg.callback = target_if_ndp_event_dispatcher;
+	msg.flush_callback = target_if_ndp_event_flush_cb;
+	target_if_debug("NAN_PEER_PARAMS_RSP sent: %d", msg.type);
+	status = scheduler_post_message(QDF_MODULE_ID_TARGET_IF,
+					QDF_MODULE_ID_TARGET_IF,
+					QDF_MODULE_ID_TARGET_IF, &msg);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		target_if_err("failed to post msg, status: %d", status);
+		target_if_ndp_event_flush_cb(&msg);
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
+static QDF_STATUS target_if_nan_peer_params_req(
+				struct nan_peer_params_req *req)
+{
+	struct wlan_objmgr_psoc *psoc;
+	struct wmi_unified *wmi_handle;
+
+	if (!req || !req->psoc) {
+		target_if_err("Invalid req or psoc");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	psoc = req->psoc;
+
+	wmi_handle = get_wmi_unified_hdl_from_psoc(psoc);
+	if (!wmi_handle) {
+		target_if_err("wmi_handle is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	return wmi_unified_nan_peer_params_cmd_send(wmi_handle, req);
+}
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
 static QDF_STATUS target_if_nan_datapath_req(void *req, uint32_t req_type)
@@ -1255,6 +1330,9 @@ static QDF_STATUS target_if_nan_datapath_req(void *req, uint32_t req_type)
 		break;
 	case NAN_PEER_SCHEDULE_REQ:
 		target_if_nan_peer_schedule_req(req);
+		break;
+	case NAN_PEER_PARAMS_REQ:
+		target_if_nan_peer_params_req(req);
 		break;
 #endif
 	default:

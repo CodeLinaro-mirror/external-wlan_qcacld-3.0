@@ -252,6 +252,21 @@ int os_if_nan_process_local_schedule(uint8_t vdev_id,
 int os_if_nan_process_peer_schedule(uint8_t vdev_id,
 				    struct wlan_objmgr_psoc *psoc,
 				    struct cfg80211_nan_peer_sched *sched);
+
+/**
+ * os_if_nan_process_peer_params() - Process NAN peer parameters
+ * @vdev_id: vdev ID
+ * @psoc: pointer to psoc object
+ * @params: pointer to peer parameters
+ *
+ * This function processes NAN peer parameters configuration request
+ * from cfg80211 and sends it to firmware through lower layers.
+ *
+ * Return: 0 on success, negative error code on failure
+ */
+int os_if_nan_process_peer_params(uint8_t vdev_id,
+				  struct wlan_objmgr_psoc *psoc,
+				  struct station_parameters *params);
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
 #else

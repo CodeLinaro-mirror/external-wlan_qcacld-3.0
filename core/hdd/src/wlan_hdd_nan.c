@@ -1031,5 +1031,52 @@ int wlan_hdd_cfg80211_nan_set_peer_sched(struct wiphy *wiphy,
 	hdd_exit();
 	return ret;
 }
+
+int wlan_hdd_cfg80211_nan_peer_params(struct wiphy *wiphy,
+				      struct wireless_dev *wdev,
+				      struct station_parameters *params)
+{
+	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(wdev->netdev);
+	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
+	int ret;
+
+	hdd_enter();
+
+	/* Validate context */
+	ret = wlan_hdd_validate_context(hdd_ctx);
+	if (ret)
+		return ret;
+
+	/* Validate input parameter */
+	if (!params) {
+		hdd_err("Invalid peer params parameter");
+		return -EINVAL;
+	}
+
+	/* Validate NAN standard mode support */
+	if (!ucfg_nan_is_fw_support_standard_mode(hdd_ctx->psoc)) {
+		hdd_err("NAN standard mode not supported");
+		return -EOPNOTSUPP;
+	}
+
+	/* Validate NAN discovery is active */
+	if (!ucfg_is_nan_disc_active(hdd_ctx->psoc)) {
+		hdd_err("NAN discovery not active");
+		return -EINVAL;
+	}
+
+	/* Validate vdev type */
+	if (adapter->device_mode != QDF_NAN_DISC_MODE) {
+		hdd_err("Invalid vdev mode: %d", adapter->device_mode);
+		return -EINVAL;
+	}
+
+	/* Process peer params through osif layer */
+	ret = os_if_nan_process_peer_params(adapter->deflink->vdev_id,
+					    hdd_ctx->psoc, params);
+
+	hdd_exit();
+	return ret;
+}
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 #endif
