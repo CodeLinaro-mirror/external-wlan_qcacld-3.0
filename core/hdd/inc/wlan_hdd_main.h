@@ -2673,7 +2673,7 @@ struct hdd_context {
 #endif
 #if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
 	/**
-	 * nan_caps: Cached NAN PHY capabilities (HT/VHT/HE) for advertising
+	 * nan_caps: Cached NAN PHY capabilities (HT/VHT/HE/EHT) for advertising
 	 * to kernel/userspace.
 	 *
 	 * Locking: protected by @nan_caps_lock.
@@ -2682,6 +2682,7 @@ struct hdd_context {
 		struct ieee80211_sta_ht_cap ht;
 		struct ieee80211_sta_vht_cap vht;
 		struct ieee80211_sta_he_cap he;
+		struct ieee80211_sta_eht_cap eht;
 	} nan_caps;
 
 	qdf_spinlock_t nan_caps_lock;

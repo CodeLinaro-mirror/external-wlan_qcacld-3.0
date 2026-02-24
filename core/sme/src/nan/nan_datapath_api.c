@@ -28,7 +28,7 @@
 #include "sme_inside.h"
 #include "csr_internal.h"
 #include "sme_nan_datapath.h"
-#ifdef WLAN_FEATURE_11AX
+#if defined(WLAN_FEATURE_11AX) || defined(WLAN_FEATURE_11BE)
 #include "dot11f.h"
 #endif
 
@@ -46,6 +46,28 @@ QDF_STATUS sme_nan_pack_he_cap(const tDot11fIEhe_cap *he_cap_cfg,
 
 	status = dot11f_pack_ie_he_cap(mac_ctx, (tDot11fIEhe_cap *)he_cap_cfg,
 				       buf, buf_len, consumed);
+	if (!DOT11F_SUCCEEDED(status))
+		return QDF_STATUS_E_FAILURE;
+
+	return QDF_STATUS_SUCCESS;
+}
+#endif
+#endif
+
+#ifdef WLAN_FEATURE_11BE
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+QDF_STATUS sme_nan_pack_eht_cap(const tDot11fIEeht_cap *eht_cap_cfg,
+				uint8_t *buf, uint32_t buf_len,
+				uint32_t *consumed)
+{
+	struct mac_context *mac_ctx = cds_get_context(QDF_MODULE_ID_PE);
+	uint32_t status;
+
+	if (!mac_ctx || !eht_cap_cfg || !buf || !consumed)
+		return QDF_STATUS_E_INVAL;
+
+	status = dot11f_pack_ie_eht_cap(mac_ctx, (tDot11fIEeht_cap *)eht_cap_cfg,
+					buf, buf_len, consumed);
 	if (!DOT11F_SUCCEEDED(status))
 		return QDF_STATUS_E_FAILURE;
 

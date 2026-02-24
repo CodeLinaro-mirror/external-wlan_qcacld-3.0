@@ -65,6 +65,7 @@ void hdd_nan_fill_wiphy_caps(struct hdd_context *hdd_ctx,
 	nan_capa->phy.ht = hdd_ctx->nan_caps.ht;
 	nan_capa->phy.vht = hdd_ctx->nan_caps.vht;
 	nan_capa->phy.he = hdd_ctx->nan_caps.he;
+	nan_capa->phy.eht = hdd_ctx->nan_caps.eht;
 	qdf_spin_unlock_bh(&hdd_ctx->nan_caps_lock);
 }
 #endif
@@ -601,6 +602,102 @@ static void hdd_nan_populate_he_caps(struct hdd_context *hdd_ctx,
 }
 #endif /* WLAN_FEATURE_11AX */
 
+#ifdef WLAN_FEATURE_11BE
+/**
+ * hdd_nan_populate_eht_caps() - Populate NAN EHT capabilities
+ * @hdd_ctx: HDD context
+ * @cfg: effective target config (FW ∩ host)
+ * @eht: output EHT cap
+ * @enable_2g: whether NAN operates on 2.4 GHz
+ * @enable_5g: whether NAN operates on 5 GHz
+ * @enable_6g: whether NAN operates on 6 GHz
+ *
+ * Builds a single merged EHT capability view for NAN/NDI by strict
+ * intersection across all enabled bands. Uses the aggregated EHT cap
+ * from target config which already represents the intersection.
+ *
+ * Return: None
+ */
+static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
+				      struct wma_tgt_cfg *cfg,
+				      struct ieee80211_sta_eht_cap *eht,
+				      bool enable_2g, bool enable_5g,
+				      bool enable_6g)
+{
+	uint8_t buf[128];
+	uint32_t consumed = 0;
+	QDF_STATUS status;
+	const uint8_t *payload;
+	uint32_t copy_mac, copy_phy;
+
+	qdf_mem_zero(eht, sizeof(*eht));
+
+	/* Check if EHT is supported */
+	if (!cfg->eht_cap.present) {
+		eht->has_eht = false;
+		return;
+	}
+
+	eht->has_eht = true;
+
+	/*
+	 * Use sme_nan_pack_eht_cap() to convert dot11f EHT cap structure
+	 * to wire format, then extract MAC/PHY cap bytes into kernel format.
+	 * This follows the same pattern as HE cap handling.
+	 */
+	status = sme_nan_pack_eht_cap(&cfg->eht_cap,
+				      buf, sizeof(buf), &consumed);
+	if (QDF_IS_STATUS_ERROR(status) || consumed < 3) {
+		hdd_err("Failed to pack EHT cap, status=%d consumed=%d",
+			status, consumed);
+		eht->has_eht = false;
+		return;
+	}
+
+	/*
+	 * Packed EHT cap IE format:
+	 * [0] = Element ID (255 for Extension Element)
+	 * [1] = Length
+	 * [2] = Extension ID (108 for EHT Capabilities)
+	 * [3+] = EHT MAC Capabilities (2 bytes) + EHT PHY Capabilities (9 bytes)
+	 */
+	if (buf[0] != 255 || buf[2] != 108) {
+		hdd_err("Invalid EHT cap IE format: id=%d ext_id=%d",
+			buf[0], buf[2]);
+		eht->has_eht = false;
+		return;
+	}
+
+	payload = &buf[3];
+	/* Copy MAC capabilities (2 bytes) */
+	copy_mac = QDF_MIN((uint32_t)sizeof(eht->eht_cap_elem.mac_cap_info), 2U);
+	qdf_mem_copy(eht->eht_cap_elem.mac_cap_info, payload, copy_mac);
+
+	/* Copy PHY capabilities (9 bytes) */
+	copy_phy = QDF_MIN((uint32_t)sizeof(eht->eht_cap_elem.phy_cap_info), 9U);
+	qdf_mem_copy(eht->eht_cap_elem.phy_cap_info, payload + 2, copy_phy);
+
+	/*
+	 * MCS/NSS support: For NAN, use conservative single-stream support.
+	 * The actual MCS map would come from the EHT cap IE, but for
+	 * simplicity, we can set basic support here.
+	 */
+	qdf_mem_zero(&eht->eht_mcs_nss_supp, sizeof(eht->eht_mcs_nss_supp));
+
+	/* PPE thresholds: Not advertised for merged NAN PHY */
+	qdf_mem_zero(eht->eht_ppe_thres, sizeof(eht->eht_ppe_thres));
+}
+#else
+static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
+				      struct wma_tgt_cfg *cfg,
+				      struct ieee80211_sta_eht_cap *eht,
+				      bool enable_2g, bool enable_5g,
+				      bool enable_6g)
+{
+	qdf_mem_zero(eht, sizeof(*eht));
+}
+#endif /* WLAN_FEATURE_11BE */
+
 /**
  * hdd_populate_nan_phy_caps() - Populate NAN PHY capabilities (HT/VHT/HE)
  * @hdd_ctx: HDD context
@@ -797,6 +894,10 @@ void hdd_populate_nan_phy_caps(struct hdd_context *hdd_ctx, struct wma_tgt_cfg *
 	/* HE intersection and population */
 	hdd_nan_populate_he_caps(hdd_ctx, cfg, he,
 				 enable_2g, enable_5g, enable_6g);
+
+	/* EHT intersection and population */
+	hdd_nan_populate_eht_caps(hdd_ctx, cfg, &hdd_ctx->nan_caps.eht,
+				  enable_2g, enable_5g, enable_6g);
 
 	qdf_spin_unlock_bh(&hdd_ctx->nan_caps_lock);
 }

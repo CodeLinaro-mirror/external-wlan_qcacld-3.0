@@ -27,7 +27,7 @@
 #define __SME_NAN_DATAPATH_H
 
 #include "csr_inside_api.h"
-#ifdef WLAN_FEATURE_11AX
+#if defined(WLAN_FEATURE_11AX) || defined(WLAN_FEATURE_11BE)
 #include "dot11f.h"
 #endif
 
@@ -58,6 +58,31 @@ static inline QDF_STATUS
 sme_nan_pack_he_cap(const tDot11fIEhe_cap *he_cap_cfg,
 		    uint8_t *buf, uint32_t buf_len,
 		    uint32_t *consumed)
+{
+	return QDF_STATUS_SUCCESS;
+}
+#endif
+#endif
+
+#ifdef WLAN_FEATURE_11BE
+#if defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+/**
+ * sme_nan_pack_eht_cap() - Pack EHT capability IE
+ * @eht_cap_cfg: dot11f EHT capability structure
+ * @buf: Output buffer
+ * @buf_len: Size of output buffer
+ * @consumed: Output number of bytes consumed
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS sme_nan_pack_eht_cap(const tDot11fIEeht_cap *eht_cap_cfg,
+				uint8_t *buf, uint32_t buf_len,
+				uint32_t *consumed);
+#else
+static inline QDF_STATUS
+sme_nan_pack_eht_cap(const tDot11fIEeht_cap *eht_cap_cfg,
+		     uint8_t *buf, uint32_t buf_len,
+		     uint32_t *consumed)
 {
 	return QDF_STATUS_SUCCESS;
 }
