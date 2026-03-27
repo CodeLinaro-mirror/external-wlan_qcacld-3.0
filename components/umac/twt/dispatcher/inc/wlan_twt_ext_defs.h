@@ -64,4 +64,3 @@ struct twt_mc_cfg_params {
 };
 
 #endif /* __WLAN_TWT_EXT_DEFS_H__ */
-
