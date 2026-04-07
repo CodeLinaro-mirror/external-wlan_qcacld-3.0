@@ -2578,6 +2578,57 @@ hdd_sap_is_recv_assoc_link(struct wlan_objmgr_psoc *psoc, uint8_t *peer_mac)
 }
 #endif
 
+/**
+ * hdd_cfg80211_new_sta() - Wrapper for cfg80211_new_sta
+ * @wdev: Pointer to wireless_dev
+ * @dev: Pointer to net_device
+ * @mac: MAC address of the new station
+ * @sinfo: Pointer to station_info
+ * @gfp: GFP flags
+ *
+ * Calls cfg80211_new_sta with wdev or dev depending on kernel API.
+ */
+#if defined(WLAN_CFG80211_NETDEV_TO_WDEV_CONVERSION)
+static inline void
+hdd_cfg80211_new_sta(struct wireless_dev *wdev, struct net_device *dev,
+		     const u8 *mac, struct station_info *sinfo, gfp_t gfp)
+{
+	cfg80211_new_sta(wdev, mac, sinfo, gfp);
+}
+#else
+static inline void
+hdd_cfg80211_new_sta(struct wireless_dev *wdev, struct net_device *dev,
+		     const u8 *mac, struct station_info *sinfo, gfp_t gfp)
+{
+	cfg80211_new_sta(dev, mac, sinfo, gfp);
+}
+#endif
+
+/**
+ * hdd_cfg80211_del_sta() - Wrapper for cfg80211_del_sta
+ * @wdev: Pointer to wireless_dev
+ * @dev: Pointer to net_device
+ * @mac: MAC address of the station to delete
+ * @gfp: GFP flags
+ *
+ * Calls cfg80211_del_sta with wdev or dev depending on kernel API.
+ */
+#if defined(WLAN_CFG80211_NETDEV_TO_WDEV_CONVERSION)
+static inline void
+hdd_cfg80211_del_sta(struct wireless_dev *wdev, struct net_device *dev,
+		     const u8 *mac, gfp_t gfp)
+{
+	cfg80211_del_sta(wdev, mac, gfp);
+}
+#else
+static inline void
+hdd_cfg80211_del_sta(struct wireless_dev *wdev, struct net_device *dev,
+		     const u8 *mac, gfp_t gfp)
+{
+	cfg80211_del_sta(dev, mac, gfp);
+}
+#endif
+
 QDF_STATUS hdd_hostapd_sap_event_cb(struct sap_context *sap_ctx,
 				    struct sap_event *sap_event)
 {
@@ -3233,10 +3284,10 @@ QDF_STATUS hdd_hostapd_sap_event_cb(struct sap_context *sap_ctx,
 			if (notify_new_sta &&
 			    hdd_sap_is_recv_assoc_link(hdd_ctx->psoc,
 						       event->staMac.bytes))
-				cfg80211_new_sta(dev,
-						 (const u8 *)&event->
-						 staMac.bytes[0],
-						 sta_info, GFP_KERNEL);
+				hdd_cfg80211_new_sta(
+					&adapter->wdev, dev,
+					(const u8 *)&event->staMac.bytes[0],
+					sta_info, GFP_KERNEL);
 
 			if (adapter->device_mode == QDF_SAP_MODE &&
 			    ucfg_mlme_get_wds_mode(hdd_ctx->psoc))
@@ -3418,9 +3469,9 @@ QDF_STATUS hdd_hostapd_sap_event_cb(struct sap_context *sap_ctx,
 		if ((adapter->device_mode != QDF_P2P_GO_MODE ||
 		     (!cds_is_driver_recovering())) &&
 		     is_last_sta_info) {
-			cfg80211_del_sta(dev,
-					 (const u8 *)&sta_addr.bytes[0],
-					 GFP_KERNEL);
+			hdd_cfg80211_del_sta(&adapter->wdev, dev,
+					     (const u8 *)&sta_addr.bytes[0],
+					     GFP_KERNEL);
 			hdd_debug("indicate sta deletion event");
 		}
 

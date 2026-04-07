@@ -85,7 +85,7 @@ extern const struct nla_policy qca_wlan_vendor_ll_get_policy[
 	vendor_command_policy(qca_wlan_vendor_ll_set_policy,            \
 			      QCA_WLAN_VENDOR_ATTR_LL_STATS_SET_MAX)    \
 },                                                                      \
-                                                                        \
+									\
 {                                                                       \
 	.info.vendor_id = QCA_NL80211_VENDOR_ID,                        \
 	.info.subcmd = QCA_NL80211_VENDOR_SUBCMD_LL_STATS_GET,          \
@@ -512,7 +512,13 @@ int wlan_hdd_cfg80211_connected_chan_stats_req(struct wiphy *wiphy,
  *
  * Return: 0 for success, non-zero for failure
  */
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0))
+#if defined(WLAN_CFG80211_NETDEV_TO_WDEV_CONVERSION)
+int wlan_hdd_cfg80211_get_station(struct wiphy *wiphy,
+				  struct wireless_dev *wdev,
+				  const u8 *mac,
+				  struct station_info *sinfo);
+
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0))
 int wlan_hdd_cfg80211_get_station(struct wiphy *wiphy,
 				  struct net_device *dev, const uint8_t *mac,
 				  struct station_info *sinfo);
@@ -532,11 +538,17 @@ int wlan_hdd_cfg80211_get_station(struct wiphy *wiphy,
  *
  * Return: 0 for success, non-zero for failure
  */
+#if defined(WLAN_CFG80211_NETDEV_TO_WDEV_CONVERSION)
+int wlan_hdd_cfg80211_dump_station(struct wiphy *wiphy,
+				   struct wireless_dev *wdev,
+				   int idx, u8 *mac,
+				   struct station_info *sinfo);
+#else
 int wlan_hdd_cfg80211_dump_station(struct wiphy *wiphy,
 				struct net_device *dev,
 				int idx, u8 *mac,
 				struct station_info *sinfo);
-
+#endif
 struct net_device_stats *hdd_get_stats(struct net_device *dev);
 
 int wlan_hdd_cfg80211_dump_survey(struct wiphy *wiphy,

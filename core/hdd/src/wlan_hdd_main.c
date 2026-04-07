@@ -11935,6 +11935,18 @@ static void hdd_stop_p2p_go(struct hdd_adapter *adapter)
  *
  * Return: None
  */
+#if defined(WLAN_CFG80211_NETDEV_TO_WDEV_CONVERSION)
+static void hdd_delete_sta(struct hdd_adapter *adapter)
+{
+	struct qdf_mac_addr bcast_mac = QDF_MAC_ADDR_BCAST_INIT;
+
+	hdd_debug("[SSR] send restart supplicant");
+	/* event supplicant to restart */
+	cfg80211_del_sta(&adapter->wdev,
+			 (const u8 *)&bcast_mac.bytes[0],
+			 GFP_KERNEL);
+}
+#else
 static void hdd_delete_sta(struct hdd_adapter *adapter)
 {
 	struct qdf_mac_addr bcast_mac = QDF_MAC_ADDR_BCAST_INIT;
@@ -11945,6 +11957,8 @@ static void hdd_delete_sta(struct hdd_adapter *adapter)
 			 (const u8 *)&bcast_mac.bytes[0],
 			 GFP_KERNEL);
 }
+#endif
+
 #endif
 
 QDF_STATUS hdd_start_all_adapters(struct hdd_context *hdd_ctx, bool rtnl_held)
