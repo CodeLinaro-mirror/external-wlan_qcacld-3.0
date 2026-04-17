@@ -1,4 +1,7 @@
-KERNEL_SRC ?= /lib/modules/$(shell uname -r)/build
+#KERNEL_SRC ?= /lib/modules/$(shell uname -r)/build
+KERNEL_SRC ?= /local/mnt/workspace/vinay/wlan_patches/WCN7850_PF/linux
+KBUILD_EXTRA_SYMBOLS += /local/mnt/workspace/vinay/platform_src/Module.symvers
+export KBUILD_EXTRA_SYMBOLS
 
 # The Make variable $(M) must point to the directory that contains the module
 # source code (which includes this Makefile). It can either be an absolute or a
