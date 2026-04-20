@@ -618,6 +618,17 @@ bool nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc);
  * Return: QDF_STATUS
  */
 QDF_STATUS nan_set_peer_schedule(struct nan_peer_sched_params *params);
+
+/**
+ * nan_del_sta() - Delete NAN data path peer
+ * @params: Pointer to station deletion parameters
+ *
+ * This function handles the deletion of a NAN datapath peer by calling
+ * the existing lim_ndp_delete_peers_by_addr_converged callback.
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS nan_del_sta(struct nan_del_sta_params *params);
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 #endif /* _WLAN_NAN_MAIN_I_H_ */
 #endif /* WLAN_FEATURE_NAN */

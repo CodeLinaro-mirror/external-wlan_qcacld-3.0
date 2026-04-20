@@ -32959,6 +32959,10 @@ int __wlan_hdd_cfg80211_del_station(struct wiphy *wiphy,
 
 	mac = (uint8_t *) param->peerMacAddr.bytes;
 
+	if (QDF_NDI_MODE == adapter->device_mode) {
+		return os_if_nan_process_del_sta(vdev_id, hdd_ctx->psoc, mac);
+	}
+
 	if (QDF_SAP_MODE != adapter->device_mode &&
 	    QDF_P2P_GO_MODE != adapter->device_mode)
 		return 0;

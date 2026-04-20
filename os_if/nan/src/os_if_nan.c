@@ -3788,6 +3788,52 @@ int os_if_process_nan_req(struct wlan_objmgr_pdev *pdev, uint8_t vdev_id,
 
 #if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
 
+int os_if_nan_process_del_sta(uint8_t vdev_id,
+			       struct wlan_objmgr_psoc *psoc,
+			       const uint8_t *peer_addr)
+{
+	struct nan_del_sta_params *params;
+	QDF_STATUS status;
+
+	if (!psoc || !peer_addr) {
+		osif_err("Invalid input parameters");
+		return -EINVAL;
+	}
+
+	/* Validate peer address is not all zeros */
+	if (qdf_is_macaddr_zero((struct qdf_mac_addr *)peer_addr)) {
+		osif_err("Invalid peer MAC address (all zeros)");
+		return -EINVAL;
+	}
+
+	/* Allocate request structure */
+	params = qdf_mem_malloc(sizeof(*params));
+	if (!params) {
+		osif_err("Failed to allocate memory for del_sta params");
+		return -ENOMEM;
+	}
+
+	/* Populate parameters */
+	params->vdev_id = vdev_id;
+	params->psoc = psoc;
+	qdf_mem_copy(&params->peer_addr, peer_addr, QDF_MAC_ADDR_SIZE);
+
+	osif_debug("Deleting NAN peer: " QDF_MAC_ADDR_FMT " on vdev %d",
+		   QDF_MAC_ADDR_REF(peer_addr), vdev_id);
+
+	/* Call UCFG layer */
+	status = ucfg_nan_del_sta(psoc, params);
+
+	qdf_mem_free(params);
+
+	if (QDF_IS_STATUS_ERROR(status)) {
+		osif_err("Failed to delete NAN peer, status: %d", status);
+		return qdf_status_to_os_return(status);
+	}
+
+	return 0;
+}
+
 #ifdef WLAN_LINK_STA_PARAMS_PRESENT
 /**
  * os_if_nan_convert_sta_flags_to_peer_flags() - Convert NL80211 STA flags to

@@ -3587,4 +3587,45 @@ bool nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc)
 {
 	return tgt_nan_is_fw_support_standard_mode(psoc);
 }
+
+QDF_STATUS nan_del_sta(struct nan_del_sta_params *params)
+{
+	struct nan_callbacks cb_obj;
+	QDF_STATUS status;
+
+	if (!params || !params->psoc) {
+		nan_err("Invalid parameters");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	/* Validate peer MAC address */
+	if (qdf_is_macaddr_zero(&params->peer_addr) ||
+	    qdf_is_macaddr_broadcast(&params->peer_addr)) {
+		nan_err("Invalid peer MAC address");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	nan_debug("Deleting NDP peer: vdev_id=%u, peer=" QDF_MAC_ADDR_FMT,
+		  params->vdev_id, QDF_MAC_ADDR_REF(params->peer_addr.bytes));
+
+	/* Get callbacks */
+	status = ucfg_nan_get_callbacks(params->psoc, &cb_obj);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		nan_err("Failed to get callbacks, status: %d", status);
+		return status;
+	}
+
+	/* Verify delete_peers_by_addr callback is registered */
+	if (!cb_obj.delete_peers_by_addr) {
+		nan_err("delete_peers_by_addr callback not registered");
+		return QDF_STATUS_E_FAILURE;
+	}
+
+	/* Call the existing LIM callback to delete the peer */
+	cb_obj.delete_peers_by_addr(params->vdev_id, params->peer_addr);
+
+	nan_debug("NDP peer deletion initiated successfully");
+
+	return QDF_STATUS_SUCCESS;
+}
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */

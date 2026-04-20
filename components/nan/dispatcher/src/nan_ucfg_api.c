@@ -1955,4 +1955,25 @@ QDF_STATUS ucfg_nan_ndi_peer_create(struct wlan_objmgr_psoc *psoc, uint8_t vdev_
 
 	return nan_ndi_peer_create_req(psoc, vdev_id, peer_mac);
 }
+
+QDF_STATUS ucfg_nan_del_sta(struct wlan_objmgr_psoc *psoc,
+			     struct nan_del_sta_params *params)
+{
+	QDF_STATUS status;
+
+	if (!psoc || !params) {
+		nan_err("Invalid parameters");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	nan_debug("UCFG del_sta: vdev_id=%u, peer=" QDF_MAC_ADDR_FMT,
+		  params->vdev_id, QDF_MAC_ADDR_REF(params->peer_addr.bytes));
+
+	/* Call nan_del_sta directly instead of posting to scheduler */
+	status = nan_del_sta(params);
+	if (QDF_IS_STATUS_ERROR(status))
+		nan_err("Failed to delete NDP peer, status: %d", status);
+
+	return status;
+}
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
