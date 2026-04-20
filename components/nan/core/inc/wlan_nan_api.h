@@ -271,6 +271,20 @@ QDF_STATUS nan_set_peer_schedule(struct nan_peer_sched_params *params);
 QDF_STATUS nan_req_peer_params(struct nan_peer_params_req *req);
 
 /**
+ * nan_ndi_peer_create_req() - Process NDI peer create request
+ * @vdev: vdev object
+ * @peer_mac: peer MAC address
+ *
+ * This function processes the NDI peer create request by calling the
+ * registered callback (lim_add_ndi_peer_converged) which handles the
+ * actual peer creation including WMI command to firmware.
+ *
+ * Return: QDF_STATUS - Success or appropriate error code
+ */
+QDF_STATUS nan_ndi_peer_create_req(struct wlan_objmgr_psoc *psoc, uint8_t vdev_id,
+				    struct qdf_mac_addr *peer_mac);
+
+/**
  * wlan_nan_is_beamforming_supported- Get support for beamforing
  * @psoc: pointer to psoc object
  *

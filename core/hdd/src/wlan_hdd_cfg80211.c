@@ -27549,6 +27549,7 @@ int wlan_hdd_cfg80211_init(struct device *dev,
 
 	wiphy->vendor_events = wlan_hdd_cfg80211_vendor_events;
 	wiphy->n_vendor_events = ARRAY_SIZE(wlan_hdd_cfg80211_vendor_events);
+	wiphy->features |= NL80211_FEATURE_FULL_AP_CLIENT_STATE;
 
 #ifdef QCA_HT_2040_COEX
 	wiphy->features |= NL80211_FEATURE_AP_MODE_CHAN_WIDTH_CHANGE;
@@ -30705,6 +30706,7 @@ done:
 		fallthrough;
 	case QDF_STA_MODE:
 	case QDF_P2P_CLIENT_MODE:
+	case QDF_NDI_MODE:
 		errno = wlan_hdd_add_key_sta(hdd_ctx->pdev, link_info,
 					     pairwise, key_index,
 					     (const uint8_t *)mac_address.bytes,
@@ -33234,18 +33236,21 @@ static int __wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
 					      struct net_device *dev,
 					      struct station_parameters *params,
-					      int *errno)
+					      int *errno, struct qdf_mac_addr *mac_addr)
 {
 	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
+	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
 
-	if (adapter->device_mode == QDF_NAN_DISC_MODE) {
-		*errno = wlan_hdd_cfg80211_nan_peer_params(wiphy,
-							   &adapter->wdev,
-							   params);
-		return true;
-	}
+	if ((adapter->device_mode != QDF_NAN_DISC_MODE) && (adapter->device_mode != QDF_NDI_MODE))
+		return false;
 
-	return false;
+	if (adapter->device_mode == QDF_NDI_MODE)
+		os_if_nan_ndi_peer_create(adapter->deflink->vdev_id, hdd_ctx->psoc, mac_addr);
+
+	*errno = wlan_hdd_cfg80211_nan_peer_params(wiphy, &adapter->wdev, params, mac_addr);
+
+
+	return true;
 }
 #else
 static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
@@ -33318,7 +33323,7 @@ static int wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 	if (errno)
 		return errno;
 
-	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno)) {
+	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno, (struct qdf_mac_addr *)mac)) {
 		osif_vdev_sync_op_stop(vdev_sync);
 		return errno;
 	}

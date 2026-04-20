@@ -146,7 +146,8 @@ int wlan_hdd_cfg80211_nan_set_peer_sched(struct wiphy *wiphy,
  */
 int wlan_hdd_cfg80211_nan_peer_params(struct wiphy *wiphy,
 				      struct wireless_dev *wdev,
-				      struct station_parameters *params);
+				      struct station_parameters *params,
+				      struct qdf_mac_addr *mac_addr);
 #endif
 
 #define FEATURE_NAN_VENDOR_COMMANDS					\

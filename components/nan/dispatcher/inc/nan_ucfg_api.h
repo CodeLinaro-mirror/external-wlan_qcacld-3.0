@@ -679,6 +679,19 @@ QDF_STATUS ucfg_nan_set_peer_schedule(struct nan_peer_sched_params *params);
  * Return: QDF_STATUS
  */
 QDF_STATUS ucfg_nan_req_peer_params(struct nan_peer_params_req *req);
+
+/**
+ * ucfg_nan_ndi_peer_create() - Create NDI peer
+ * @vdev: vdev object
+ * @peer_mac: peer MAC address
+ *
+ * This function creates an NDI peer by calling the NAN core layer
+ * which invokes the existing lim_add_ndi_peer_converged callback.
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS ucfg_nan_ndi_peer_create(struct wlan_objmgr_psoc *psoc, uint8_t vdev_id,
+				     struct qdf_mac_addr *peer_mac);
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
 #ifdef NDP_TX_BW_FLOW_CTRL

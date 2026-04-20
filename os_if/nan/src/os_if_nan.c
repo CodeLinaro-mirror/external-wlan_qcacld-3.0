@@ -4097,7 +4097,8 @@ end:
 
 int os_if_nan_process_peer_params(uint8_t vdev_id,
 				  struct wlan_objmgr_psoc *psoc,
-				  struct station_parameters *params)
+				  struct station_parameters *params,
+				  struct qdf_mac_addr *mac_addr)
 {
 	struct nan_peer_params_req *ucfg_params;
 	struct nan_psoc_priv_obj *psoc_priv;
@@ -4116,6 +4117,11 @@ int os_if_nan_process_peer_params(uint8_t vdev_id,
 	/* Validate input parameters */
 	if (!psoc) {
 		osif_err("psoc is NULL");
+		return -EINVAL;
+	}
+
+	if (!mac_addr) {
+		osif_err("mac addr is NULL");
 		return -EINVAL;
 	}
 
@@ -4144,12 +4150,14 @@ int os_if_nan_process_peer_params(uint8_t vdev_id,
 	if (params->nmi_mac) {
 		qdf_mem_copy(ucfg_params->peer_nmi_addr.bytes, params->nmi_mac,
 			     QDF_MAC_ADDR_SIZE);
-	}
-	if (params->link_sta_params.mld_addr) {
-		qdf_mem_copy(ucfg_params->peer_ndi_mac_addr.bytes,
-			     params->link_sta_params.mld_addr,
+		qdf_mem_copy(ucfg_params->peer_ndi_mac_addr.bytes, mac_addr->bytes,
 			     QDF_MAC_ADDR_SIZE);
+	} else {
+		qdf_mem_copy(ucfg_params->peer_nmi_addr.bytes, mac_addr->bytes,
+			     QDF_MAC_ADDR_SIZE);
+
 	}
+
 	ucfg_params->peer_flags =
 		os_if_nan_convert_sta_flags_to_peer_flags(params->sta_flags_set);
 	ucfg_params->peer_cap_len = peer_cap_len;
@@ -4199,6 +4207,35 @@ end:
 	qdf_mem_free(ucfg_params);
 
 	return ret;
+}
+
+int os_if_nan_ndi_peer_create(uint8_t vdev_id,
+			       struct wlan_objmgr_psoc *psoc,
+			       struct qdf_mac_addr *peer_mac)
+{
+	QDF_STATUS status;
+
+	if (!psoc) {
+		osif_err("psoc is NULL");
+		return -EINVAL;
+	}
+
+	if (!peer_mac) {
+		osif_err("peer_mac is NULL");
+		return -EINVAL;
+	}
+
+	osif_debug("Creating NDI peer: vdev_id=%u, peer_mac=" QDF_MAC_ADDR_FMT,
+		   vdev_id, QDF_MAC_ADDR_REF(peer_mac->bytes));
+
+	status = ucfg_nan_ndi_peer_create(psoc, vdev_id, peer_mac);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		osif_err("Failed to create NDI peer: %d", status);
+		return qdf_status_to_os_return(status);
+	}
+
+	osif_debug("NDI peer created successfully");
+	return 0;
 }
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 

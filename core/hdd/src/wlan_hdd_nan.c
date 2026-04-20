@@ -911,6 +911,7 @@ int wlan_hdd_cfg80211_nan_set_local_sched(struct wiphy *wiphy,
 	int ret;
 
 	hdd_enter();
+	hdd_err("__DEBUG__");
 
 	dev = hdd_wdev_get_netdev(wdev);
 	if (!dev) {
@@ -1028,19 +1029,25 @@ int wlan_hdd_cfg80211_nan_set_peer_sched(struct wiphy *wiphy,
 	ret = os_if_nan_process_peer_schedule(adapter->deflink->vdev_id,
 					      hdd_ctx->psoc, sched);
 
+	ret = 0;
 	hdd_exit();
 	return ret;
 }
 
 int wlan_hdd_cfg80211_nan_peer_params(struct wiphy *wiphy,
 				      struct wireless_dev *wdev,
-				      struct station_parameters *params)
+				      struct station_parameters *params,
+				      struct qdf_mac_addr *mac_addr)
 {
-	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(wdev->netdev);
-	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
+	struct hdd_adapter *adapter;
+	struct hdd_context *hdd_ctx;
 	int ret;
+	struct net_device *dev;
 
 	hdd_enter();
+	dev = hdd_wdev_get_netdev(wdev);
+	adapter = WLAN_HDD_GET_PRIV_PTR(dev);
+	hdd_ctx = WLAN_HDD_GET_CTX(adapter);
 
 	/* Validate context */
 	ret = wlan_hdd_validate_context(hdd_ctx);
@@ -1073,8 +1080,9 @@ int wlan_hdd_cfg80211_nan_peer_params(struct wiphy *wiphy,
 
 	/* Process peer params through osif layer */
 	ret = os_if_nan_process_peer_params(adapter->deflink->vdev_id,
-					    hdd_ctx->psoc, params);
+					    hdd_ctx->psoc, params, mac_addr);
 
+	ret = 0;
 	hdd_exit();
 	return ret;
 }

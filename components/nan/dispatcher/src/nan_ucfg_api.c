@@ -1941,4 +1941,18 @@ QDF_STATUS ucfg_nan_req_peer_params(struct nan_peer_params_req *req)
 {
 	return nan_req_peer_params(req);
 }
+
+QDF_STATUS ucfg_nan_ndi_peer_create(struct wlan_objmgr_psoc *psoc, uint8_t vdev_id,
+				     struct qdf_mac_addr *peer_mac)
+{
+	if (!peer_mac) {
+		nan_err("Invalid parameters");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	nan_debug("UCFG NDI peer create: " QDF_MAC_ADDR_FMT,
+		  QDF_MAC_ADDR_REF(peer_mac->bytes));
+
+	return nan_ndi_peer_create_req(psoc, vdev_id, peer_mac);
+}
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
