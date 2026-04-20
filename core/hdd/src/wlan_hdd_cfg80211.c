@@ -29329,6 +29329,37 @@ static bool hdd_is_ap_mode(enum QDF_OPMODE mode)
 	}
 }
 
+
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
+					      struct net_device *dev,
+					      struct station_parameters *params,
+					      int *errno, struct qdf_mac_addr *mac_addr)
+{
+	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
+	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
+
+	if ((adapter->device_mode != QDF_NAN_DISC_MODE) && (adapter->device_mode != QDF_NDI_MODE))
+		return false;
+
+	if (adapter->device_mode == QDF_NDI_MODE)
+		os_if_nan_ndi_peer_create(adapter->deflink->vdev_id, hdd_ctx->psoc, mac_addr);
+
+	*errno = wlan_hdd_cfg80211_nan_peer_params(wiphy, &adapter->wdev, params, mac_addr);
+
+
+	return true;
+}
+#else
+static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
+					      struct net_device *dev,
+					      struct station_parameters *params,
+					      int *errno)
+{
+	return false;
+}
+#endif
+
 #if defined(WLAN_FEATURE_11BE_MLO) && defined(CFG80211_11BE_BASIC) && \
 	!defined(WLAN_HDD_MULTI_VDEV_SINGLE_NDEV)
 static QDF_STATUS
@@ -33235,36 +33266,6 @@ static int __wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 	hdd_exit();
 	return status;
 }
-
-#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
-static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
-					      struct net_device *dev,
-					      struct station_parameters *params,
-					      int *errno, struct qdf_mac_addr *mac_addr)
-{
-	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
-	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
-
-	if ((adapter->device_mode != QDF_NAN_DISC_MODE) && (adapter->device_mode != QDF_NDI_MODE))
-		return false;
-
-	if (adapter->device_mode == QDF_NDI_MODE)
-		os_if_nan_ndi_peer_create(adapter->deflink->vdev_id, hdd_ctx->psoc, mac_addr);
-
-	*errno = wlan_hdd_cfg80211_nan_peer_params(wiphy, &adapter->wdev, params, mac_addr);
-
-
-	return true;
-}
-#else
-static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
-					      struct net_device *dev,
-					      struct station_parameters *params,
-					      int *errno)
-{
-	return false;
-}
-#endif
 
 /**
  * wlan_hdd_cfg80211_add_station() - add station
