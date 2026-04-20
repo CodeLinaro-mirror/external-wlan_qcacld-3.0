@@ -648,6 +648,19 @@ bool ucfg_nan_is_allowed(struct wlan_objmgr_psoc *psoc);
  */
 QDF_STATUS
 ucfg_nan_cache_disable_req_info(struct wlan_objmgr_psoc *psoc, uint8_t value);
+
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+/**
+ * ucfg_nan_set_local_schedule() - Set NAN local schedule
+ * @params: pointer to local schedule parameters
+ *
+ * This function sends NAN local schedule configuration to firmware
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS ucfg_nan_set_local_schedule(struct nan_local_sched_params *params);
+#endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
+
 #ifdef NDP_TX_BW_FLOW_CTRL
 /**
  * ucfg_nan_get_peer_ndi_addr_by_id() - Get peer ndi mac address using ndp

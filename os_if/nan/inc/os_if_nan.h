@@ -213,6 +213,32 @@ int os_if_nan_change_conf(struct wlan_objmgr_psoc *psoc,
  */
 int os_if_process_nan_req(struct wlan_objmgr_pdev *pdev, uint8_t vdev_id,
 			  const void *data, int data_len);
+
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+/* NAN Local Schedule Constants - additional constants not in nan_public_structs.h */
+#define NAN_TIMESLOT_DURATION_TU    16
+
+#ifdef WMI_NAN_SCHED_NOT_AVAIL_SLOT
+#undef WMI_NAN_SCHED_NOT_AVAIL_SLOT
+#endif
+#define WMI_NAN_SCHED_NOT_AVAIL_SLOT 0xF
+
+/**
+ * os_if_nan_process_local_schedule() - Process NAN local schedule request
+ * @vdev_id: vdev ID
+ * @psoc: pointer to psoc object
+ * @sched: pointer to cfg80211 NAN local schedule structure
+ *
+ * This function processes the NAN local schedule configuration from cfg80211,
+ * converts it to internal format, validates it, and sends it to firmware.
+ *
+ * Return: 0 on success, negative errno on failure
+ */
+int os_if_nan_process_local_schedule(uint8_t vdev_id,
+				     struct wlan_objmgr_psoc *psoc,
+				     struct cfg80211_nan_local_sched *sched);
+#endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
+
 #else
 
 static inline void os_if_nan_post_ndi_create_rsp(struct wlan_objmgr_psoc *psoc,

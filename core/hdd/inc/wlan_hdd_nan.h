@@ -111,6 +111,20 @@ void hdd_ndp_update_peer_bw(uint8_t vdev_id, struct qdf_mac_addr *peer_mac,
 			    enum phy_ch_width peer_bw);
 #endif
 
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+/**
+ * wlan_hdd_cfg80211_nan_set_local_sched() - Set NAN local schedule
+ * @wiphy: Wireless hardware description
+ * @wdev: Wireless device
+ * @sched: NAN local schedule configuration
+ *
+ * Return: 0 on success, negative errno on failure
+ */
+int wlan_hdd_cfg80211_nan_set_local_sched(struct wiphy *wiphy,
+					   struct wireless_dev *wdev,
+					   struct cfg80211_nan_local_sched *sched);
+#endif
+
 #define FEATURE_NAN_VENDOR_COMMANDS					\
 	{                                                               \
 		.info.vendor_id = QCA_NL80211_VENDOR_ID,                \

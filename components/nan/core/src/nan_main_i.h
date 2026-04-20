@@ -155,6 +155,7 @@ struct nan_cfg_params {
  * @nan_pairing_create_ctx: NAN Pairing create context
  * @nan_pairing_delete_ctx: NAN Pairing delete context
  * @nan_delete_all_peer_ctx: Delete all peer context
+ * @nan_local_sched_ctx: NAN local schedule request context
  * @fw_nan_addr: NAN MAC address which is randomized by target
  * @ndp_peer_mac_addr: array of NDP peer MAC address
  * @num_ndp_peers: Num of existing NDP peers
@@ -176,6 +177,7 @@ struct nan_psoc_priv_obj {
 	void *nan_pairing_create_ctx;
 	void *nan_pairing_delete_ctx;
 	void *nan_delete_all_peer_ctx;
+	void *nan_local_sched_ctx;
 	struct qdf_mac_addr fw_nan_addr;
 	struct qdf_mac_addr ndp_peer_mac_addr[MAX_NDP_PEERS];
 	uint8_t num_ndp_peers;
@@ -256,6 +258,14 @@ void nan_release_cmd(void *in_req, uint32_t req_type);
  * Return: status of operation
  */
 QDF_STATUS nan_scheduled_msg_handler(struct scheduler_msg *msg);
+
+/**
+ * nan_sch_msg_flush_cb: callback to flush the NAN scheduler msg
+ * @msg: pointer to msg
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS nan_sch_msg_flush_cb(struct scheduler_msg *msg);
 
 /**
  * nan_discovery_flush_callback: callback to flush the NAN scheduler msg

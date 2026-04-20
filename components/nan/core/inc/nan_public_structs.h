@@ -239,6 +239,10 @@ enum nan_pasn_msg_type {
  * @NDP_END_ALL: end all NDPs request
  * @NDP_HOST_UPDATE: update host about ndp status
  * @NDP_UPDATE_CONFIG: ndp update config
+ * @NAN_LOCAL_SCHEDULE_REQ: NAN local schedule request to configure time slots
+ *                          and channels for NAN data path
+ * @NAN_LOCAL_SCHEDULE_RSP: NAN local schedule response from firmware with
+ *                          status of the schedule configuration
  */
 enum nan_datapath_msg_type {
 	NAN_DATAPATH_INF_CREATE_REQ  = 0,
@@ -260,6 +264,8 @@ enum nan_datapath_msg_type {
 	NDP_END_ALL                  = 16,
 	NDP_HOST_UPDATE              = 17,
 	NDP_UPDATE_CONFIG            = 18,
+	NAN_LOCAL_SCHEDULE_REQ       = 0x20,
+	NAN_LOCAL_SCHEDULE_RSP       = 0x21,
 };
 
 /**
@@ -521,6 +527,11 @@ struct nan_cluster_event {
 
 #define NAN_CH_INFO_MAX_LEN \
 	(NAN_CH_INFO_MAX_CHANNELS * sizeof(struct nan_datapath_channel_info))
+
+/* NAN Local Schedule Constants */
+#define NAN_MAX_SCHEDULE_SLOTS      512
+#define NAN_MAX_CHANNELS            8
+#define NAN_CHANNEL_ENTRY_MAX_LEN   255
 
 /**
  * struct nan_datapath_inf_create_req - ndi create request params
@@ -923,6 +934,58 @@ struct nan_dump_msg {
 	uint8_t *msg;
 	uint32_t data_len;
 };
+
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+/**
+ * struct nan_local_sched_channel - NAN schedule channel info
+ * @freq: Channel frequency
+ * @bandwidth: Channel bandwidth
+ * @center_freq1: Center frequency 1
+ * @center_freq2: Center frequency 2
+ * @channel_entry: Channel entry blob
+ * @channel_entry_len: Length of channel entry
+ * @rx_nss: RX spatial streams
+ */
+struct nan_local_sched_channel {
+	uint32_t freq;
+	uint32_t bandwidth;
+	uint32_t center_freq1;
+	uint32_t center_freq2;
+	uint8_t channel_entry[NAN_CHANNEL_ENTRY_MAX_LEN];
+	uint32_t channel_entry_len;
+	uint8_t rx_nss;
+};
+
+/**
+ * struct nan_local_sched_params - NAN local schedule parameters
+ * @vdev_id: VDEV ID
+ * @psoc: PSOC object
+ * @schedule: Schedule bitmap (timeslot -> channel index)
+ * @num_channels: Number of channels
+ * @ch: Array of channel definitions
+ */
+struct nan_local_sched_params {
+	uint8_t vdev_id;
+	struct wlan_objmgr_psoc *psoc;
+	uint16_t schedule[NAN_MAX_SCHEDULE_SLOTS];
+	uint8_t num_channels;
+	struct nan_local_sched_channel ch[NAN_MAX_CHANNELS];
+};
+
+/**
+ * struct nan_local_sched_rsp - NAN local schedule response
+ * @psoc: PSOC object pointer
+ * @vdev_id: VDEV ID
+ * @status: Response status
+ * @reason: Failure reason (if status != success)
+ */
+struct nan_local_sched_rsp {
+	struct wlan_objmgr_psoc *psoc;
+	uint8_t vdev_id;
+	uint32_t status;
+	uint32_t reason;
+};
+#endif
 
 /**
  * struct nan_pasn_peer_req - A NAN PASN peer request for the Target

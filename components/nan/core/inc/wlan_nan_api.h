@@ -235,6 +235,18 @@ bool wlan_nan_get_sap_conc_support(struct wlan_objmgr_psoc *psoc);
 QDF_STATUS nan_disable_cleanup(struct wlan_objmgr_psoc *psoc);
 
 /**
+ * nan_set_local_schedule() - Set NAN local schedule
+ * @params: Pointer to NAN local schedule parameters
+ *
+ * This function is the core implementation for setting NAN local schedule.
+ * It posts a message to the scheduler which will be processed by the NAN
+ * component.
+ *
+ * Return: QDF_STATUS - Success or appropriate error code
+ */
+QDF_STATUS nan_set_local_schedule(struct nan_local_sched_params *params);
+
+/**
  * wlan_nan_is_beamforming_supported- Get support for beamforing
  * @psoc: pointer to psoc object
  *

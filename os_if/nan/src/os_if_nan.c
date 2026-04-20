@@ -2593,6 +2593,75 @@ ndp_sch_ind_nla_failed:
 	wlan_cfg80211_vendor_free_skb(vendor_event);
 }
 
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+/**
+ * os_if_nan_local_schedule_rsp_handler() - NAN local schedule response handler
+ * @vdev: pointer to vdev object
+ * @rsp: response parameters
+ *
+ * This function handles the response from firmware for NAN local schedule
+ * configuration request and signals completion to the waiting thread.
+ *
+ * Return: none
+ */
+static void os_if_nan_local_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
+					struct nan_local_sched_rsp *rsp)
+{
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request;
+	struct wlan_objmgr_psoc *psoc;
+
+	if (!rsp) {
+		osif_err("Invalid NAN local schedule response");
+		return;
+	}
+
+	osif_debug("NAN local schedule response: status=%u, reason=%u",
+		   rsp->status, rsp->reason);
+
+	if (rsp->status == NAN_DATAPATH_RSP_STATUS_SUCCESS)
+		osif_debug("NAN local schedule configured successfully");
+	else
+		osif_err("NAN local schedule configuration failed, reason: %u",
+			 rsp->reason);
+
+	psoc = wlan_vdev_get_psoc(vdev);
+	if (!psoc) {
+		osif_err("psoc is NULL");
+		return;
+	}
+
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_priv is NULL");
+		return;
+	}
+
+	request = osif_request_get(psoc_priv->nan_local_sched_ctx);
+	if (!request) {
+		osif_debug("Obsolete request");
+		return;
+	}
+
+	osif_request_complete(request);
+	osif_request_put(request);
+}
+#else
+/**
+ * os_if_nan_local_schedule_rsp_handler() - Dummy NAN local schedule response handler
+ * @vdev: pointer to vdev object
+ * @rsp: response parameters
+ *
+ * This is a dummy inline function when FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE is not defined.
+ *
+ * Return: none
+ */
+static inline void os_if_nan_local_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
+					struct nan_local_sched_rsp *rsp)
+{
+}
+#endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
+
 static void os_if_nan_datapath_event_handler(struct wlan_objmgr_psoc *psoc,
 					     struct wlan_objmgr_vdev *vdev,
 					     uint32_t type, void *msg)
@@ -2630,6 +2699,9 @@ static void os_if_nan_datapath_event_handler(struct wlan_objmgr_psoc *psoc,
 		break;
 	case NDP_SCHEDULE_UPDATE:
 		os_if_ndp_sch_update_ind_handler(vdev, msg);
+		break;
+	case NAN_LOCAL_SCHEDULE_RSP:
+		os_if_nan_local_schedule_rsp_handler(vdev, msg);
 		break;
 	default:
 		break;
@@ -3596,6 +3668,134 @@ int os_if_process_nan_req(struct wlan_objmgr_pdev *pdev, uint8_t vdev_id,
 		return -EINVAL;
 	}
 }
+
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+#define NAN_LOCAL_SCHEDULE_TIMEOUT_MS 4000
+int os_if_nan_process_local_schedule(uint8_t vdev_id,
+				     struct wlan_objmgr_psoc *psoc,
+				     struct cfg80211_nan_local_sched *sched)
+{
+	struct nan_local_sched_params ucfg_params;
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request = NULL;
+	QDF_STATUS status;
+	int ret;
+	uint8_t i;
+	uint16_t slot_idx;
+	const struct cfg80211_nan_channel *cfg_chan;
+	static const struct osif_request_params req_params = {
+		.priv_size = 0,
+		.timeout_ms = NAN_LOCAL_SCHEDULE_TIMEOUT_MS,
+	};
+
+	/* Validate input parameters */
+	if (!psoc) {
+		osif_err("psoc is NULL");
+		return -EINVAL;
+	}
+
+	if (!sched) {
+		osif_err("Invalid schedule parameter");
+		return -EINVAL;
+	}
+
+	/* Validate channel count early */
+	if (sched->n_channels > NAN_MAX_CHANNELS) {
+		osif_err("Invalid channel count: %u (max: %u)",
+			sched->n_channels, NAN_MAX_CHANNELS);
+		return -EINVAL;
+	}
+
+	/* Initialize UCFG parameters directly */
+	qdf_mem_zero(&ucfg_params, sizeof(ucfg_params));
+	ucfg_params.vdev_id = vdev_id;
+	ucfg_params.psoc = psoc;
+	ucfg_params.num_channels = sched->n_channels;
+
+	/* Convert schedule slots directly */
+	for (slot_idx = 0; slot_idx < NAN_MAX_SCHEDULE_SLOTS; slot_idx++)
+		ucfg_params.schedule[slot_idx] = sched->schedule[slot_idx];
+
+	/* Convert channels directly to UCFG format */
+	cfg_chan = sched->nan_channels;
+	for (i = 0; i < sched->n_channels; i++) {
+		ucfg_params.ch[i].freq = cfg_chan[i].chandef.chan->center_freq;
+
+		/* Convert and validate bandwidth */
+		switch (cfg_chan[i].chandef.width) {
+		case NL80211_CHAN_WIDTH_20:
+			ucfg_params.ch[i].ch_width = CH_WIDTH_20MHZ;
+			break;
+		case NL80211_CHAN_WIDTH_40:
+			ucfg_params.ch[i].ch_width = CH_WIDTH_40MHZ;
+			break;
+		case NL80211_CHAN_WIDTH_80:
+			ucfg_params.ch[i].ch_width = CH_WIDTH_80MHZ;
+			break;
+		case NL80211_CHAN_WIDTH_160:
+			ucfg_params.ch[i].ch_width = CH_WIDTH_160MHZ;
+			break;
+		default:
+			osif_err("Unsupported bandwidth: %d for channel %u",
+				cfg_chan[i].chandef.width, i);
+			return -EINVAL;
+		}
+
+		ucfg_params.ch[i].rx_nss = cfg_chan[i].rx_nss;
+		qdf_mem_copy(ucfg_params.ch[i].channel_entry, cfg_chan[i].channel_entry, 6);
+		ucfg_params.ch[i].channel_entry_len = 6;
+		ucfg_params.ch[i].center_freq1 = cfg_chan[i].chandef.center_freq1;
+		ucfg_params.ch[i].center_freq1 = cfg_chan[i].chandef.center_freq2;
+
+		osif_debug("i%d, freq%d, bw%d, rx_nss%d, center_freq1%d, center_freq2%d",
+			   i, cfg_chan[i].chandef.chan->center_freq,
+			   cfg_chan[i].chandef.width, cfg_chan[i].rx_nss,
+			   cfg_chan[i].chandef.center_freq1,
+			   cfg_chan[i].chandef.center_freq2);
+
+		osif_debug("channel entry");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+				   cfg_chan[i].channel_entry, 6);
+	}
+
+	/* Allocate request for waiting on response */
+	request = osif_request_alloc(&req_params);
+	if (!request) {
+		osif_err("Request allocation failure");
+		return -ENOMEM;
+	}
+
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_nan_obj is null");
+		osif_request_put(request);
+		return -EINVAL;
+	}
+
+	psoc_priv->nan_local_sched_ctx = osif_request_cookie(request);
+
+	/* Send to lower layers */
+	status = ucfg_nan_set_local_schedule(&ucfg_params);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		osif_err("Failed to set local schedule: %d", status);
+		ret = -EIO;
+		goto end;
+	}
+
+	/* Wait for response */
+	ret = osif_request_wait_for_response(request);
+	if (ret) {
+		osif_err("NAN local schedule request timed out: %d", ret);
+		ret = -ETIMEDOUT;
+	}
+
+end:
+	osif_request_put(request);
+	psoc_priv->nan_local_sched_ctx = NULL;
+
+	return ret;
+}
+#endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
 #ifdef WLAN_CHIPSET_STATS
 void
