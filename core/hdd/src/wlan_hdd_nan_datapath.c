@@ -714,6 +714,43 @@ wext_unregister:
 }
 
 /**
+ * hdd_ndi_start_bss_and_init() - Initialize NDI and start BSS for standard mode
+ * @adapter: adapter context
+ *
+ * This function initializes NAN data mode and starts BSS when NAN standard
+ * mode is supported by firmware. This is called from hdd_start_adapter when
+ * device mode is NDI and firmware supports standard mode.
+ *
+ * Returns: 0 on success, negative error code on error
+ */
+int hdd_ndi_start_bss_and_init(struct hdd_adapter *adapter)
+{
+	int ret;
+	QDF_STATUS status;
+
+	hdd_enter();
+
+	/* Initialize NAN data mode - creates vdev and sets up adapter */
+	status = hdd_init_nan_data_mode(adapter);
+	if (QDF_STATUS_SUCCESS != status) {
+		hdd_err("failed to init nan data intf, status :%d", status);
+		return -EFAULT;
+	}
+
+	/* Start BSS on the NDI */
+	ret = hdd_ndi_start_bss(adapter);
+	if (ret) {
+		hdd_err("NDI start bss failed");
+		/* Clean up on failure */
+		hdd_close_ndi(adapter);
+		return ret;
+	}
+
+	hdd_exit();
+	return 0;
+}
+
+/**
  * hdd_is_max_ndi_count_reached() - Check the NDI max limit
  * @hdd_ctx: Pointer to HDD context
  *

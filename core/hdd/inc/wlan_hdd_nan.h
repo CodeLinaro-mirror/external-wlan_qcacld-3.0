@@ -120,5 +120,24 @@ void hdd_nan_concurrency_update(void);
  * Return: None
  */
 void hdd_nan_vdev_destroy(struct wlan_objmgr_psoc *psoc);
+
+/**
+ * hdd_init_nan_data_mode() - initialize nan data mode
+ * @adapter: adapter context
+ *
+ * Returns: 0 on success negative error code on error
+ */
+int hdd_init_nan_data_mode(struct hdd_adapter *adapter);
+
+/**
+ * hdd_ndi_start_bss_and_init() - Initialize NDI and start BSS for standard mode
+ * @adapter: adapter context
+ *
+ * This function initializes NAN data mode and starts BSS when NAN standard
+ * mode is supported by firmware.
+ *
+ * Returns: 0 on success, negative error code on error
+ */
+int hdd_ndi_start_bss_and_init(struct hdd_adapter *adapter);
 #endif
 #endif /* __WLAN_HDD_NAN_H */

@@ -106,6 +106,7 @@
 #include "pld_common.h"
 #include "wlan_hdd_ocb.h"
 #include "wlan_hdd_nan.h"
+#include "wlan_hdd_nan_datapath.h"
 #include "wlan_hdd_debugfs.h"
 #include "wlan_hdd_debugfs_csr.h"
 #include "wlan_hdd_driver_ops.h"
@@ -4215,6 +4216,17 @@ int hdd_start_adapter(struct hdd_adapter *adapter, bool rtnl_held)
 			if (ret)
 				hdd_err("Failed to start link adapter:%d", ret);
 		}
+		break;
+	case QDF_NDI_MODE:
+		if (!ucfg_nan_is_fw_support_standard_mode(
+				adapter->hdd_ctx->psoc)) {
+			hdd_err("NDI start not supported: NAN standard mode disabled");
+			return -EOPNOTSUPP;
+		}
+
+		ret = hdd_ndi_start_bss_and_init(adapter);
+		if (ret)
+			return ret;
 		break;
 	case QDF_P2P_GO_MODE:
 	case QDF_SAP_MODE:
