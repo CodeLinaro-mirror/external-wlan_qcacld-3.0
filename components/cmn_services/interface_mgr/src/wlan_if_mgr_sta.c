@@ -42,6 +42,23 @@
 #include "wlan_ll_sap_api.h"
 #include <wlan_cfr_ucfg_api.h>
 
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+/**
+ * if_mgr_nan_con_disable() - check if nan concurrency is allowed or not
+ *
+ *
+ * Return: true if needs to be disabled; else no change
+ */
+static void if_mgr_nan_con_disable(bool *disable_nan)
+{
+	ifmgr_debug("STA + STA/SAP + NAN is allowed");
+	*disable_nan = false;
+}
+#else
+static inline void if_mgr_nan_con_disable(bool *disable_nan)
+{}
+#endif
+
 QDF_STATUS if_mgr_connect_start(struct wlan_objmgr_vdev *vdev,
 				struct if_mgr_event_data *event_data)
 {
@@ -93,6 +110,10 @@ QDF_STATUS if_mgr_connect_start(struct wlan_objmgr_vdev *vdev,
 				 ucfg_nan_is_sta_sap_ndp_supported(psoc) &&
 				 !wlan_vdev_mlme_is_mlo_link_vdev(vdev))
 				disable_nan = false;
+			/* To Do: Add other concurrencies checks */
+			if (op_mode == QDF_STA_MODE &&
+			    (sta_cnt >= 1 || sap_cnt == 1))
+				if_mgr_nan_con_disable(&disable_nan);
 		}
 		if (op_mode == QDF_P2P_CLIENT_MODE &&
 		    ucfg_nan_is_sta_p2p_ndp_supported(psoc))

@@ -2019,6 +2019,23 @@ bool nan_is_sta_sta_concurrency_present(struct wlan_objmgr_psoc *psoc)
 	return false;
 }
 
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+/**
+ * nan_is_std_nan_enabled() - check if NAN STD mode enabled
+ *
+ * Return: true if enabled; else false
+ */
+static bool is_std_nan_enabled(void)
+{
+	return true;
+}
+#else
+static inline bool is_std_nan_enabled(void)
+{
+	return false;
+}
+#endif
+
 QDF_STATUS nan_discovery_pre_enable(struct wlan_objmgr_pdev *pdev,
 				    uint32_t nan_ch_freq)
 {
@@ -2049,9 +2066,11 @@ QDF_STATUS nan_discovery_pre_enable(struct wlan_objmgr_pdev *pdev,
 	/*
 	 * Reject STA+STA in below case
 	 * Non-ML STA: STA+STA+NAN concurrency is not supported
+	 * and nan std mode is not enabled
 	 */
-	if (nan_is_sta_sta_concurrency_present(psoc)) {
-		nan_err("STA+STA+NAN concurrency is not allowed");
+	if (nan_is_sta_sta_concurrency_present(psoc) &&
+	    !is_std_nan_enabled()) {
+		nan_err("STA+STA+NAN concurrency is allowed");
 		status = QDF_STATUS_E_FAILURE;
 		goto pre_enable_failure;
 	}
