@@ -178,6 +178,7 @@ struct nan_psoc_priv_obj {
 	void *nan_pairing_delete_ctx;
 	void *nan_delete_all_peer_ctx;
 	void *nan_local_sched_ctx;
+	void *nan_peer_sched_ctx;
 	struct qdf_mac_addr fw_nan_addr;
 	struct qdf_mac_addr ndp_peer_mac_addr[MAX_NDP_PEERS];
 	uint8_t num_ndp_peers;
@@ -606,6 +607,16 @@ QDF_STATUS nan_wait_for_peer_migration_complete(struct wlan_objmgr_psoc *psoc,
  * Return: true if NAN standard mode supported by FW otherwise false
  */
 bool nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc);
+
+/**
+ * nan_set_peer_schedule() - Set NAN peer schedule
+ * @params: pointer to peer schedule parameters
+ *
+ * This function sends NAN peer schedule configuration to firmware
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS nan_set_peer_schedule(struct nan_peer_sched_params *params);
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 #endif /* _WLAN_NAN_MAIN_I_H_ */
 #endif /* WLAN_FEATURE_NAN */

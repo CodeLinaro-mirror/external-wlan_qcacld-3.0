@@ -659,6 +659,16 @@ ucfg_nan_cache_disable_req_info(struct wlan_objmgr_psoc *psoc, uint8_t value);
  * Return: QDF_STATUS
  */
 QDF_STATUS ucfg_nan_set_local_schedule(struct nan_local_sched_params *params);
+
+/**
+ * ucfg_nan_set_peer_schedule() - Set NAN peer schedule
+ * @params: pointer to peer schedule parameters
+ *
+ * This function sends NAN peer schedule configuration to firmware
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS ucfg_nan_set_peer_schedule(struct nan_peer_sched_params *params);
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
 #ifdef NDP_TX_BW_FLOW_CTRL

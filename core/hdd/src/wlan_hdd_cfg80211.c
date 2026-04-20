@@ -39089,6 +39089,7 @@ static struct cfg80211_ops wlan_hdd_cfg80211_ops = {
 	.nan_change_conf = wlan_hdd_cfg80211_nan_change_conf,
 #ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
 	.nan_set_local_sched = wlan_hdd_cfg80211_nan_set_local_sched,
+	.nan_set_peer_sched = wlan_hdd_cfg80211_nan_set_peer_sched,
 #endif
 #endif
 	.set_antenna = wlan_hdd_cfg80211_set_chainmask,

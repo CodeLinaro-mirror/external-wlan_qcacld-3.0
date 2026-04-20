@@ -2646,6 +2646,59 @@ static void os_if_nan_local_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
 	osif_request_complete(request);
 	osif_request_put(request);
 }
+
+/**
+ * os_if_nan_peer_schedule_rsp_handler() - NAN peer schedule response handler
+ * @vdev: pointer to vdev object
+ * @rsp: response parameters
+ *
+ * This function handles the response from firmware for NAN peer schedule
+ * configuration request and signals completion to the waiting thread.
+ *
+ * Return: none
+ */
+static void os_if_nan_peer_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
+						struct nan_peer_sched_rsp *rsp)
+{
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request;
+	struct wlan_objmgr_psoc *psoc;
+
+	if (!rsp) {
+		osif_err("Invalid NAN peer schedule response");
+		return;
+	}
+
+	osif_debug("NAN peer schedule response: status=%u",
+		   rsp->status);
+
+	if (rsp->status == NAN_DATAPATH_RSP_STATUS_SUCCESS)
+		osif_debug("NAN peer schedule configured successfully");
+	else
+		osif_err("NAN peer schedule configuration failed, status: %u",
+			 rsp->status);
+
+	psoc = wlan_vdev_get_psoc(vdev);
+	if (!psoc) {
+		osif_err("psoc is NULL");
+		return;
+	}
+
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_priv is NULL");
+		return;
+	}
+
+	request = osif_request_get(psoc_priv->nan_peer_sched_ctx);
+	if (!request) {
+		osif_debug("Obsolete request");
+		return;
+	}
+
+	osif_request_complete(request);
+	osif_request_put(request);
+}
 #else
 /**
  * os_if_nan_local_schedule_rsp_handler() - Dummy NAN local schedule response handler
@@ -2658,6 +2711,11 @@ static void os_if_nan_local_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
  */
 static inline void os_if_nan_local_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
 					struct nan_local_sched_rsp *rsp)
+{
+}
+
+static inline void os_if_nan_peer_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
+						       struct nan_peer_sched_rsp *rsp)
 {
 }
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
@@ -2702,6 +2760,9 @@ static void os_if_nan_datapath_event_handler(struct wlan_objmgr_psoc *psoc,
 		break;
 	case NAN_LOCAL_SCHEDULE_RSP:
 		os_if_nan_local_schedule_rsp_handler(vdev, msg);
+		break;
+	case NAN_PEER_SCHEDULE_RSP:
+		os_if_nan_peer_schedule_rsp_handler(vdev, msg);
 		break;
 	default:
 		break;
@@ -3792,6 +3853,125 @@ int os_if_nan_process_local_schedule(uint8_t vdev_id,
 end:
 	osif_request_put(request);
 	psoc_priv->nan_local_sched_ctx = NULL;
+
+	return ret;
+}
+
+int os_if_nan_process_peer_schedule(uint8_t vdev_id,
+				    struct wlan_objmgr_psoc *psoc,
+				    struct cfg80211_nan_peer_sched *sched)
+{
+	struct nan_peer_sched_params *ucfg_params;
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request = NULL;
+	QDF_STATUS status;
+	int ret;
+	uint8_t i, j;
+	size_t req_size;
+	static const struct osif_request_params req_params = {
+		.priv_size = 0,
+		.timeout_ms = NAN_LOCAL_SCHEDULE_TIMEOUT_MS,
+	};
+
+	/* Validate input parameters */
+	if (!psoc) {
+		osif_err("psoc is NULL");
+		return -EINVAL;
+	}
+
+	if (!sched) {
+		osif_err("Invalid schedule parameter");
+		return -EINVAL;
+	}
+
+	req_size = sizeof(*ucfg_params) + sched->ulw_size;
+	ucfg_params = qdf_mem_malloc(req_size);
+	if (!ucfg_params)
+		return -ENOMEM;
+
+	ucfg_params->vdev_id = vdev_id;
+	ucfg_params->psoc = psoc;
+	qdf_mem_copy(ucfg_params->peer_addr.bytes, sched->peer_addr,
+		     QDF_MAC_ADDR_SIZE);
+	ucfg_params->seq_id = sched->seq_id;
+	ucfg_params->committed_dw = sched->committed_dw;
+	ucfg_params->max_chan_switch = sched->max_chan_switch;
+	ucfg_params->ulw_size = sched->ulw_size;
+	ucfg_params->num_channels = sched->n_channels;
+
+	qdf_mem_copy(ucfg_params->init_ulw, sched->init_ulw,
+		     ucfg_params->ulw_size);
+
+	for (i = 0; i < ucfg_params->num_channels; i++) {
+		struct cfg80211_nan_channel *cfg_chan = &sched->nan_channels[i];
+
+		ucfg_params->nan_channels[i].freq =
+					cfg_chan->chandef.chan->center_freq;
+		switch (cfg_chan->chandef.width) {
+		case NL80211_CHAN_WIDTH_20:
+			ucfg_params->nan_channels[i].ch_width = CH_WIDTH_20MHZ;
+			break;
+		case NL80211_CHAN_WIDTH_40:
+			ucfg_params->nan_channels[i].ch_width = CH_WIDTH_40MHZ;
+			break;
+		case NL80211_CHAN_WIDTH_80:
+			ucfg_params->nan_channels[i].ch_width = CH_WIDTH_80MHZ;
+			break;
+		case NL80211_CHAN_WIDTH_160:
+			ucfg_params->nan_channels[i].ch_width = CH_WIDTH_160MHZ;
+			break;
+		default:
+			osif_err("Unsupported bandwidth: %d for channel %u",
+				 cfg_chan->chandef.width, i);
+			qdf_mem_free(ucfg_params);
+			return -EINVAL;
+		}
+	}
+
+	for (i = 0; i < CFG80211_NAN_MAX_PEER_MAPS; i++) {
+		ucfg_params->maps[i].map_id = sched->maps[i].map_id;
+		for (j = 0; j < NAN_MAX_SCHEDULE_SLOTS; j++)
+			ucfg_params->maps[i].schedule[j] =
+						sched->maps[i].schedule[j];
+	}
+
+	/* Allocate request for waiting on response */
+	request = osif_request_alloc(&req_params);
+	if (!request) {
+		osif_err("Request allocation failure");
+		qdf_mem_free(ucfg_params);
+		return -ENOMEM;
+	}
+
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_nan_obj is null");
+		osif_request_put(request);
+		qdf_mem_free(ucfg_params);
+		return -EINVAL;
+	}
+
+	psoc_priv->nan_peer_sched_ctx = osif_request_cookie(request);
+
+	/* Send to lower layers */
+	status = ucfg_nan_set_peer_schedule(ucfg_params);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		osif_err("Failed to set peer schedule: %d", status);
+		ret = -EIO;
+		goto end;
+	}
+
+	/* Wait for response */
+	ret = osif_request_wait_for_response(request);
+	if (ret) {
+		osif_err("NAN peer schedule request timed out: %d", ret);
+		ret = -ETIMEDOUT;
+	}
+
+end:
+	osif_request_put(request);
+	psoc_priv->nan_peer_sched_ctx = NULL;
+	qdf_mem_free(ucfg_params);
 
 	return ret;
 }

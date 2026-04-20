@@ -1922,13 +1922,18 @@ ucfg_nan_cache_disable_req_info(struct wlan_objmgr_psoc *psoc, uint8_t value)
 }
 
 #if defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE) && defined(WLAN_FEATURE_NAN)
+bool ucfg_nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc)
+{
+	return nan_is_fw_support_standard_mode(psoc);
+}
+
 QDF_STATUS ucfg_nan_set_local_schedule(struct nan_local_sched_params *params)
 {
 	return nan_set_local_schedule(params);
 }
 
-bool ucfg_nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc)
+QDF_STATUS ucfg_nan_set_peer_schedule(struct nan_peer_sched_params *params)
 {
-	return nan_is_fw_support_standard_mode(psoc);
+	return nan_set_peer_schedule(params);
 }
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
