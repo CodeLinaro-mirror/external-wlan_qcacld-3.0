@@ -2699,6 +2699,59 @@ static void os_if_nan_peer_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
 	osif_request_complete(request);
 	osif_request_put(request);
 }
+
+/**
+ * os_if_nan_peer_schedule_rsp_handler() - NAN peer schedule response handler
+ * @vdev: pointer to vdev object
+ * @rsp: response parameters
+ *
+ * This function handles the response from firmware for NAN peer schedule
+ * configuration request and signals completion to the waiting thread.
+ *
+ * Return: none
+ */
+static void os_if_nan_peer_params_rsp_handler(struct wlan_objmgr_vdev *vdev,
+						struct nan_peer_sched_rsp *rsp)
+{
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request;
+	struct wlan_objmgr_psoc *psoc;
+
+	if (!rsp) {
+		osif_err("Invalid NAN peer schedule response");
+		return;
+	}
+
+	osif_debug("NAN peer schedule response: status=%u",
+		   rsp->status);
+
+	if (rsp->status == NAN_DATAPATH_RSP_STATUS_SUCCESS)
+		osif_debug("NAN peer schedule configured successfully");
+	else
+		osif_err("NAN peer schedule configuration failed, status: %u",
+			 rsp->status);
+
+	psoc = wlan_vdev_get_psoc(vdev);
+	if (!psoc) {
+		osif_err("psoc is NULL");
+		return;
+	}
+
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_priv is NULL");
+		return;
+	}
+
+	request = osif_request_get(psoc_priv->nan_peer_params_ctx);
+	if (!request) {
+		osif_debug("Obsolete request");
+		return;
+	}
+
+	osif_request_complete(request);
+	osif_request_put(request);
+}
 #else
 /**
  * os_if_nan_local_schedule_rsp_handler() - Dummy NAN local schedule response handler
@@ -2763,6 +2816,9 @@ static void os_if_nan_datapath_event_handler(struct wlan_objmgr_psoc *psoc,
 		break;
 	case NAN_PEER_SCHEDULE_RSP:
 		os_if_nan_peer_schedule_rsp_handler(vdev, msg);
+		break;
+	case NAN_PEER_PARAMS_RSP:
+		os_if_nan_peer_params_rsp_handler(vdev, msg);
 		break;
 	default:
 		break;
@@ -3752,6 +3808,8 @@ os_if_nan_convert_sta_flags_to_peer_flags(uint32_t sta_flags_set)
 {
 	uint32_t peer_flags = 0;
 
+	osif_debug("sta_flags_set %d", sta_flags_set);
+
 	if (sta_flags_set & BIT(NL80211_STA_FLAG_MFP))
 		peer_flags |= NAN_PEER_FLAG_PMF;
 
@@ -3799,6 +3857,9 @@ static uint32_t os_if_nan_extract_peer_caps(struct station_parameters *params,
 			buf += sizeof(struct htcap_cmn_ie);
 			len += 2 + sizeof(struct htcap_cmn_ie);
 		}
+		osif_err("HT");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+				   params->link_sta_params.ht_capa, 2 + sizeof(struct htcap_cmn_ie));	
 	}
 
 	/* VHT Capability */
@@ -3811,6 +3872,9 @@ static uint32_t os_if_nan_extract_peer_caps(struct station_parameters *params,
 			buf += sizeof(struct vhtcap);
 			len += 2 + sizeof(struct vhtcap);
 		}
+		osif_err("VHT");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+				   params->link_sta_params.vht_capa, 2 + sizeof(struct vhtcap));
 	}
 
 	he_capa = params->link_sta_params.he_capa;
@@ -3829,6 +3893,9 @@ static uint32_t os_if_nan_extract_peer_caps(struct station_parameters *params,
 			buf += he_capa_len;
 			len += he_capa_len;
 		}
+		osif_err("HE");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+				   params->link_sta_params.he_capa, he_capa_len);
 	}
 
 	if (eht_capa && eht_capa_len >= 2) {
@@ -3837,6 +3904,9 @@ static uint32_t os_if_nan_extract_peer_caps(struct station_parameters *params,
 			buf += eht_capa_len;
 			len += eht_capa_len;
 		}
+		osif_err("EHT");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+				   params->link_sta_params.eht_capa, eht_capa_len);
 	}
 
 	return len;
@@ -3867,6 +3937,7 @@ int os_if_nan_process_local_schedule(uint8_t vdev_id,
 		.priv_size = 0,
 		.timeout_ms = NAN_LOCAL_SCHEDULE_TIMEOUT_MS,
 	};
+	struct cfg80211_nan_channel *cfg_chan;
 
 	/* Validate input parameters */
 	if (!psoc) {
@@ -3895,6 +3966,9 @@ int os_if_nan_process_local_schedule(uint8_t vdev_id,
 	/* Convert schedule slots directly */
 	for (slot_idx = 0; slot_idx < NAN_MAX_SCHEDULE_SLOTS; slot_idx++)
 		ucfg_params.schedule[slot_idx] = sched->schedule[slot_idx];
+
+	osif_debug("schedule");
+	QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG, sched->schedule, NAN_MAX_SCHEDULE_SLOTS);
 
 	/* Convert channels directly to UCFG format */
 	cfg_chan = sched->nan_channels;
@@ -4010,23 +4084,37 @@ int os_if_nan_process_peer_schedule(uint8_t vdev_id,
 
 	ucfg_params->vdev_id = vdev_id;
 	ucfg_params->psoc = psoc;
-	qdf_mem_copy(ucfg_params->peer_addr.bytes, sched->peer_addr,
-		     QDF_MAC_ADDR_SIZE);
+	if (sched->peer_addr) {
+		osif_err("peer addr:");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG, sched->peer_addr, QDF_MAC_ADDR_SIZE);
+		qdf_mem_copy(ucfg_params->peer_addr.bytes, sched->peer_addr, QDF_MAC_ADDR_SIZE);
+	}
 	ucfg_params->seq_id = sched->seq_id;
 	ucfg_params->committed_dw = sched->committed_dw;
 	ucfg_params->max_chan_switch = sched->max_chan_switch;
 	ucfg_params->ulw_size = sched->ulw_size;
 	ucfg_params->num_channels = sched->n_channels;
 
+
+	osif_err("seq_id%d, committed_dw%d, max_chan_switch%d, ulw_size%d, n_channels%d",
+		   sched->seq_id, sched->committed_dw, sched->max_chan_switch,
+		   sched->ulw_size, sched->n_channels);
+
+	if (sched->init_ulw) {
 	qdf_mem_copy(ucfg_params->init_ulw, sched->init_ulw,
 		     ucfg_params->ulw_size);
 
-	for (i = 0; i < ucfg_params->num_channels; i++) {
-		struct cfg80211_nan_channel *cfg_chan = &sched->nan_channels[i];
+	osif_err("ULW:");
+	QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+			   sched->init_ulw, sched->ulw_size);
+	}
 
+	cfg_chan = sched->nan_channels;
+
+	for (i = 0; i < ucfg_params->num_channels; i++) {
 		ucfg_params->nan_channels[i].freq =
-					cfg_chan->chandef.chan->center_freq;
-		switch (cfg_chan->chandef.width) {
+					cfg_chan[i].chandef.chan->center_freq;
+		switch (cfg_chan[i].chandef.width) {
 		case NL80211_CHAN_WIDTH_20:
 			ucfg_params->nan_channels[i].ch_width = CH_WIDTH_20MHZ;
 			break;
@@ -4045,6 +4133,25 @@ int os_if_nan_process_peer_schedule(uint8_t vdev_id,
 			qdf_mem_free(ucfg_params);
 			return -EINVAL;
 		}
+
+		ucfg_params->nan_channels[i].rx_nss = cfg_chan[i].rx_nss;
+		ucfg_params->nan_channels[i].channel_entry_len = 6;
+		ucfg_params->nan_channels[i].center_freq1 = cfg_chan[i].chandef.center_freq1;
+		ucfg_params->nan_channels[i].center_freq2 = cfg_chan[i].chandef.center_freq2;
+
+		osif_err("i%d, freq%d, bw%d, rx_nss%d, center_freq1%d, center_freq2%d",
+			   i, cfg_chan[i].chandef.chan->center_freq,
+			   cfg_chan[i].chandef.width, cfg_chan[i].rx_nss,
+			   cfg_chan[i].chandef.center_freq1,
+			   cfg_chan[i].chandef.center_freq2);
+
+		if (cfg_chan[i].channel_entry) {
+			osif_err("channel_entry:");
+			QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+					   cfg_chan[i].channel_entry, 6);
+			osif_err("ch_entry pointer %lu", cfg_chan[i].channel_entry);
+			qdf_mem_copy(ucfg_params->nan_channels[i].channel_entry, cfg_chan[i].channel_entry, 6);
+		}
 	}
 
 	for (i = 0; i < CFG80211_NAN_MAX_PEER_MAPS; i++) {
@@ -4052,6 +4159,9 @@ int os_if_nan_process_peer_schedule(uint8_t vdev_id,
 		for (j = 0; j < NAN_MAX_SCHEDULE_SLOTS; j++)
 			ucfg_params->maps[i].schedule[j] =
 						sched->maps[i].schedule[j];
+		osif_err("schedule");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+				   sched->maps[i].schedule, NAN_MAX_SCHEDULE_SLOTS);
 	}
 
 	/* Allocate request for waiting on response */
@@ -4146,12 +4256,18 @@ int os_if_nan_process_peer_params(uint8_t vdev_id,
 
 	ucfg_params->vdev_id = vdev_id;
 	ucfg_params->psoc = psoc;
+	osif_err("peer mac");	
+	QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+			   mac_addr->bytes, QDF_MAC_ADDR_SIZE);
 	/* Use nmi_mac as peer address as per user info */
 	if (params->nmi_mac) {
 		qdf_mem_copy(ucfg_params->peer_nmi_addr.bytes, params->nmi_mac,
 			     QDF_MAC_ADDR_SIZE);
 		qdf_mem_copy(ucfg_params->peer_ndi_mac_addr.bytes, mac_addr->bytes,
 			     QDF_MAC_ADDR_SIZE);
+		osif_debug("nmi_mac");
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+				   params->nmi_mac, QDF_MAC_ADDR_SIZE);
 	} else {
 		qdf_mem_copy(ucfg_params->peer_nmi_addr.bytes, mac_addr->bytes,
 			     QDF_MAC_ADDR_SIZE);
@@ -4165,6 +4281,9 @@ int os_if_nan_process_peer_params(uint8_t vdev_id,
 	if (peer_cap_len)
 		qdf_mem_copy(ucfg_params->peer_cap, peer_cap_buf,
 			     peer_cap_len);
+
+	osif_err("vdev_id %d peer_cap_len %d", vdev_id, peer_cap_len);
+
 
 	qdf_mem_free(peer_cap_buf);
 

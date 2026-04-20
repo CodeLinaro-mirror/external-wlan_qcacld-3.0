@@ -227,6 +227,13 @@ static QDF_STATUS target_if_ndp_event_dispatcher(struct scheduler_msg *msg)
 		return target_if_nan_peer_schedule_event_dispatcher(msg,
 								    rsp->psoc);
 	}
+	case NAN_PEER_PARAMS_RSP: {
+		struct nan_peer_params_rsp *rsp = ptr;
+
+		/* Use dedicated dispatcher for peer schedule response */
+		return target_if_nan_peer_schedule_event_dispatcher(msg,
+								    rsp->psoc);
+	}
 #endif
 	default:
 		target_if_err("invalid msg type %d", msg->type);
@@ -1164,6 +1171,9 @@ static int target_if_nan_peer_schedule_cnf_handler(ol_scn_t scn,
 	struct scheduler_msg msg = {0};
 	struct nan_peer_sched_rsp *rsp;
 
+
+	target_if_err("__DEBUG__");
+
 	psoc = target_if_get_psoc_from_scn_hdl(scn);
 	if (!psoc) {
 		target_if_err("psoc is null");
@@ -1238,6 +1248,8 @@ static int target_if_nan_peer_params_cnf_handler(ol_scn_t scn,
 	struct wmi_unified *wmi_handle;
 	struct scheduler_msg msg = {0};
 	struct nan_peer_params_rsp *rsp;
+
+	target_if_err("__DEBUG__");
 
 	psoc = target_if_get_psoc_from_scn_hdl(scn);
 	if (!psoc) {
@@ -1995,6 +2007,16 @@ target_if_register_nan_std_mode_event_handler(struct wlan_objmgr_psoc *psoc)
 	ret = wmi_unified_register_event_handler(handle,
 		wmi_nan_peer_schedule_cnf_event_id,
 		target_if_nan_peer_schedule_cnf_handler,
+		WMI_RX_UMAC_CTX);
+	if (QDF_IS_STATUS_ERROR(ret)) {
+		target_if_err("wmi event registration failed, ret: %d", ret);
+		target_if_nan_deregister_events(psoc);
+		return QDF_STATUS_E_FAILURE;
+	}
+
+	ret = wmi_unified_register_event_handler(handle,
+		wmi_nan_peer_params_cnf_event_id,
+		target_if_nan_peer_params_cnf_handler,
 		WMI_RX_UMAC_CTX);
 	if (QDF_IS_STATUS_ERROR(ret)) {
 		target_if_err("wmi event registration failed, ret: %d", ret);

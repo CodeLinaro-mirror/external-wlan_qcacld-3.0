@@ -1028,7 +1028,7 @@ struct nan_peer_sched_params {
 	uint16_t max_chan_switch;
 	uint16_t ulw_size;
 	uint8_t num_channels;
-	struct nan_datapath_channel_info nan_channels[NAN_MAX_CHANNELS];
+	struct nan_local_sched_channel nan_channels[NAN_MAX_CHANNELS];
 	struct nan_peer_sched_map maps[NAN_MAX_PEER_MAPS];
 	uint8_t init_ulw[]; /* Variable length array */
 };
