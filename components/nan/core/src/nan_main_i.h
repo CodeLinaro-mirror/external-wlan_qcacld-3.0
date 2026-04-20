@@ -226,6 +226,8 @@ struct nan_vdev_priv_obj {
 	struct qdf_mac_addr peer_migrated_addr_list[MAX_NDP_SESSIONS];
 	uint8_t nan_disable_req_info;
 	qdf_event_t migration_complete_event;
+	uint8_t ndp_num_channels;
+	struct nan_datapath_channel_info ndp_channel_info[NAN_MAX_CHANNELS];
 };
 
 /**

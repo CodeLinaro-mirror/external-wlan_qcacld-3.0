@@ -949,6 +949,9 @@ static QDF_STATUS nan_handle_peer_schedule_req(
 	struct nan_psoc_priv_obj *psoc_nan_obj;
 	struct wlan_nan_tx_ops *tx_ops;
 	QDF_STATUS status;
+	struct nan_vdev_priv_obj *vdev_nan_obj;
+	uint8_t i;
+	struct wlan_objmgr_vdev *vdev;
 
 	if (!req) {
 		nan_err("Invalid parameters: req is NULL");
@@ -977,6 +980,32 @@ static QDF_STATUS nan_handle_peer_schedule_req(
 
 	nan_debug("Processing peer schedule request for vdev_id: %d",
 		  req->vdev_id);
+
+	vdev = wlan_objmgr_get_vdev_by_id_from_psoc(req->psoc, req->vdev_id, WLAN_NAN_ID);
+	if (!vdev) {
+		nan_err("vdev is null");
+		status = QDF_STATUS_E_NULL_VALUE;
+		goto cleanup;
+	}
+
+	vdev_nan_obj = nan_get_vdev_priv_obj(vdev);
+	if (!vdev_nan_obj) {
+		nan_err("vdev_nan_obj is null");
+		status = QDF_STATUS_E_NULL_VALUE;
+		wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
+		goto cleanup;
+	}
+
+	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
+
+	vdev_nan_obj->ndp_num_channels = req->num_channels;
+
+	for (i = 0; i < req->num_channels; i++) {
+		vdev_nan_obj->ndp_channel_info[i].freq = req->nan_channels[i].freq;
+		vdev_nan_obj->ndp_channel_info[i].ch_width = req->nan_channels[i].ch_width;
+		vdev_nan_obj->ndp_channel_info[i].nss = req->nan_channels[i].rx_nss;
+		vdev_nan_obj->ndp_channel_info[i].mac_id = 0;
+	}
 
 	status = tx_ops->nan_datapath_req_tx(req, NAN_PEER_SCHEDULE_REQ);
 	if (QDF_IS_STATUS_ERROR(status))
@@ -1571,14 +1600,14 @@ ndi_update_ndp_session(struct wlan_objmgr_vdev *vdev,
 }
 
 static QDF_STATUS
-ndi_update_policy_mgr_conn_table(struct nan_datapath_confirm_event *confirm,
+ndi_update_policy_mgr_conn_table(uint32_t freq,
 				 struct wlan_objmgr_psoc *psoc, uint8_t vdev_id)
 {
 	QDF_STATUS status = QDF_STATUS_SUCCESS;
 
 	if (policy_mgr_is_hw_dbs_capable(psoc)) {
 		status = policy_mgr_update_and_wait_for_connection_update(psoc,
-					vdev_id, confirm->ch[0].freq,
+					vdev_id, freq,
 					POLICY_MGR_UPDATE_REASON_NDP_UPDATE);
 		if (QDF_IS_STATUS_ERROR(status)) {
 			nan_err("Failed to set or wait for HW mode change");
@@ -1669,7 +1698,7 @@ static QDF_STATUS nan_handle_confirm(struct nan_datapath_confirm_event *confirm)
 		psoc_nan_obj->cb_obj.update_ndi_conn(vdev_id, &confirm->ch[0]);
 
 		if (NAN_CONCURRENCY_SUPPORTED(psoc)) {
-			ndi_update_policy_mgr_conn_table(confirm, psoc,
+			ndi_update_policy_mgr_conn_table(confirm->ch[0].freq, psoc,
 							 vdev_id);
 			vdev_nan_obj->ndp_init_done = true;
 
@@ -2231,6 +2260,7 @@ static QDF_STATUS nan_handle_peer_schedule_rsp(struct nan_peer_sched_rsp *rsp)
 	struct wlan_objmgr_vdev *vdev = NULL;
 	struct nan_psoc_priv_obj *psoc_nan_obj;
 	QDF_STATUS status = QDF_STATUS_SUCCESS;
+	enum QDF_OPMODE opmode;
 
 	if (!rsp || !rsp->psoc) {
 		nan_err("Invalid parameters: rsp=%pK", rsp);
@@ -2300,14 +2330,64 @@ static QDF_STATUS nan_handle_peer_params_rsp(struct nan_peer_params_rsp *rsp)
 		return QDF_STATUS_E_NULL_VALUE;
 	}
 
-	nan_debug("Processing peer schedule response for vdev_id: %d, status: %d",
+	nan_debug("Processing peer params response for vdev_id: %d, status: %d",
 		  rsp->vdev_id, rsp->status);
+
+	opmode = wlan_vdev_mlme_get_opmode(vdev);
+
+	if (opmode == QDF_NDI_MODE) {
+		struct nan_vdev_priv_obj *vdev_nan_obj;
+		struct wlan_objmgr_peer *peer;
+		void (*nan_conc_callback)(void);
+		struct wlan_objmgr_vdev *nan_vdev;
+
+		nan_vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(psoc, QDF_NAN_DISC_MODE, WLAN_NAN_ID);
+		if (!nan_vdev) {
+			nan_err("NAN vdev is null");
+			status = QDF_STATUS_E_NULL_VALUE;
+			goto end;
+		}
+
+		vdev_nan_obj = nan_get_vdev_priv_obj(nan_vdev);
+		if (!vdev_nan_obj) {
+			nan_err("vdev_nan_obj is null");
+			wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
+			status = QDF_STATUS_E_NULL_VALUE;
+			goto end;
+		}
+
+		wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
+
+		peer = wlan_objmgr_get_peer_by_mac(psoc,
+					   rsp->peer_ndi_mac_addr.bytes,
+					   WLAN_NAN_ID);
+		if (!peer) {
+			nan_debug("Drop NDP confirm as peer isn't available");
+			status = QDF_STATUS_E_NULL_VALUE;
+			goto end;
+		}
+
+		wlan_dp_notify_ndp_channel_info(peer, &vdev_nan_obj->ndp_channel_info[0], 
+						vdev_nan_obj->ndp_num_channels);	
+		wlan_objmgr_peer_release_ref(peer, WLAN_NAN_ID);
+
+		if (NAN_CONCURRENCY_SUPPORTED(psoc)) {
+			ndi_update_policy_mgr_conn_table(vdev_nan_obj->ndp_channel_info[0].freq, psoc,
+							 rsp->vdev_id);
+			vdev_nan_obj->ndp_init_done = true;
+
+			nan_conc_callback = psoc_nan_obj->cb_obj.nan_concurrency_update;
+			if (nan_conc_callback)
+				nan_conc_callback();
+		}
+	}
 
 	/* Notify OS IF layer about response */
 	psoc_nan_obj->cb_obj.os_if_ndp_event_handler(psoc, vdev,
 						     NAN_PEER_PARAMS_RSP,
 						     rsp);
 
+end:
 	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
 	return status;
 }

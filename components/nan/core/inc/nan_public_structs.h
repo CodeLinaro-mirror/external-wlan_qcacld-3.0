@@ -1089,6 +1089,7 @@ struct nan_peer_params_req {
 struct nan_peer_params_rsp {
 	struct wlan_objmgr_psoc *psoc;
 	uint8_t vdev_id;
+	struct qdf_mac_addr peer_ndi_mac_addr;
 	uint32_t status;
 };
 
