@@ -730,6 +730,10 @@ static const struct ieee80211_txrx_stypes
 		.tx = 0xffff,
 		.rx = BIT(SIR_MAC_MGMT_AUTH) | BIT(SIR_MAC_MGMT_ACTION),
 	},
+	[NL80211_IFTYPE_NAN_DATA] = {
+		.tx = 0xffff,
+		.rx = BIT(SIR_MAC_MGMT_AUTH) | BIT(SIR_MAC_MGMT_ACTION),
+	},
 };
 
 /* Interface limits and combinations registered by the driver */
@@ -27159,6 +27163,7 @@ wlan_hdd_iftype_data_mem_free(struct hdd_context *hdd_ctx)
 static void wlan_hdd_set_nan_if_mode(struct wiphy *wiphy)
 {
 	wiphy->interface_modes |= BIT(NL80211_IFTYPE_NAN);
+	wiphy->interface_modes |= BIT(NL80211_IFTYPE_NAN_DATA);
 }
 #else
 static void wlan_hdd_set_nan_if_mode(struct wiphy *wiphy)
