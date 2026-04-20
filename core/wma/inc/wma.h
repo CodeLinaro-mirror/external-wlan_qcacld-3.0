@@ -191,6 +191,11 @@
 
 #define WMA_DELETE_NDP_PEER_RSP 0x0e
 
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+/* NDP peer create response */
+#define WMA_NDP_PEER_CREATE_RESPONSE 0x12
+#endif
+
 #define WMA_TDLS_PEER_CREATE_RESPONSE 0x0f
 #define WMA_TDLS_PEER_DELETE_RESPONSE 0x10
 /* Delete peer response for existing ranging peer */

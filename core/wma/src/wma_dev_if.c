@@ -2558,6 +2558,13 @@ static int wma_peer_create_resp_notify(tp_wma_handle wma,
 		wma_release_wakelock(&wma->wmi_cmd_rsp_wake_lock);
 
 		return 0;
+
+	case WMA_NDP_PEER_CREATE_RESPONSE:
+		wma_send_msg_high_priority(wma, WMA_ADD_STA_RSP,
+					   (void *)rsp_data, 0);
+		qdf_mem_free(req_msg);
+		wma_release_wakelock(&wma->wmi_cmd_rsp_wake_lock);
+		return 0;
 	}
 
 	qdf_mem_free(rsp_data);
@@ -4752,6 +4759,29 @@ void wma_hold_req_timer(void *data)
 		qdf_mem_free(tgt_req->user_data);
 	} else if (tgt_req->type == WMA_QOS_NULL_TX_REQ) {
 		wma_qos_null_tx_timeout_handler(wma, tgt_req);
+	} else if ((tgt_req->msg_type == WMA_PEER_CREATE_REQ) &&
+		   (tgt_req->type == WMA_NDP_PEER_CREATE_RESPONSE)) {
+		tAddStaParams *add_sta_params =
+			(tAddStaParams *)tgt_req->user_data;
+
+		wma_err("NDP peer create confirm timeout for vdev:%d",
+			tgt_req->vdev_id);
+
+		if (wma_crash_on_fw_timeout(wma->fw_timeout_crash))
+			wma_trigger_recovery_assert_on_fw_timeout(
+				WMA_NDP_PEER_CREATE_RESPONSE,
+				WMA_PEER_CREATE_RESPONSE_TIMEOUT);
+
+		if (!add_sta_params) {
+			wma_err("vdev:%d Invalid user data for NDP peer create",
+				tgt_req->vdev_id);
+			qdf_mem_free(tgt_req->user_data);
+			goto timer_destroy;
+		}
+
+		add_sta_params->status = QDF_STATUS_E_TIMEOUT;
+		wma_send_msg_high_priority(wma, WMA_ADD_STA_RSP,
+					   (void *)add_sta_params, 0);
 	} else {
 		wma_err("Unhandled timeout for msg_type:%d and type:%d",
 				tgt_req->msg_type, tgt_req->type);
@@ -6331,7 +6361,6 @@ static void wma_add_sta_req_sta_mode(tp_wma_handle wma, tpAddStaParams params)
 			     supportedRates.supportedMCSSet,
 			     params->supportedRates.supportedMCSSet,
 			     SIR_MAC_MAX_SUPPORTED_MCS_SET);
-
 
 		ret = wma_send_peer_assoc(wma,
 				iface->nwType,

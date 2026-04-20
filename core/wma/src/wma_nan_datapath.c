@@ -35,6 +35,53 @@
 #include "cdp_txrx_misc.h"
 #include <cdp_txrx_handle.h>
 
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+/**
+ * wma_ndp_peer_create_wait_for_confirm() - Wait for NDP peer create confirm
+ * @wma: wma handle
+ * @add_sta: add sta parameters
+ *
+ * This function waits for peer create confirmation from firmware for NDP peer.
+ *
+ * Return: QDF_STATUS_SUCCESS if request queued successfully, error otherwise
+ */
+static QDF_STATUS
+wma_ndp_peer_create_wait_for_confirm(tp_wma_handle wma,
+				     tpAddStaParams add_sta)
+{
+	struct wma_target_req *add_req;
+
+	if (!wmi_service_enabled(wma->wmi_handle,
+				 wmi_service_sync_delete_cmds))
+		return QDF_STATUS_E_NOSUPPORT;
+
+	wma_debug("Wait for NDP peer create confirm. vdev_id %d",
+		  add_sta->smesessionId);
+	add_req = wma_fill_hold_req(wma, add_sta->smesessionId,
+				     WMA_PEER_CREATE_REQ,
+				     WMA_NDP_PEER_CREATE_RESPONSE,
+				     add_sta->staMac, add_sta,
+				     WMA_PEER_CREATE_RESPONSE_TIMEOUT);
+	if (!add_req) {
+		wma_err("Failed to allocate request for vdev_id %d",
+			add_sta->smesessionId);
+		add_sta->status = QDF_STATUS_E_NULL_VALUE;
+		wma_remove_peer(wma, add_sta->staMac,
+				add_sta->smesessionId, false);
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	return QDF_STATUS_SUCCESS;
+}
+#else
+static inline QDF_STATUS
+wma_ndp_peer_create_wait_for_confirm(tp_wma_handle wma,
+				     tpAddStaParams add_sta)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+#endif
+
 QDF_STATUS wma_add_sta_ndi_mode(tp_wma_handle wma, tpAddStaParams add_sta)
 {
 	enum ol_txrx_peer_state state = OL_TXRX_PEER_STATE_CONN;
@@ -94,6 +141,12 @@ QDF_STATUS wma_add_sta_ndi_mode(tp_wma_handle wma, tpAddStaParams add_sta)
 	cdp_peer_state_update(soc, add_sta->staMac, state);
 
 	add_sta->status = QDF_STATUS_SUCCESS;
+
+	/* Wait for peer create confirmation from firmware */
+	status = wma_ndp_peer_create_wait_for_confirm(wma, add_sta);
+	if (QDF_IS_STATUS_SUCCESS(status))
+		return status;
+
 send_rsp:
 	status = add_sta->status;
 	wma_debug("Sending add sta rsp to umac (mac:"QDF_MAC_ADDR_FMT", status:%d)",
