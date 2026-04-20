@@ -1005,6 +1005,21 @@ static const struct ieee80211_iface_limit
 	},
 };
 
+/* NAN + NDP disc combination */
+static const struct ieee80211_iface_limit
+	wlan_hdd_nan_ndp_iface_limit[] = {
+	{
+		/* NAN */
+		.max = 1,
+		.types = BIT(NL80211_IFTYPE_NAN)
+	},
+	{
+		/* NDP */
+		.max = 1,
+		.types = BIT(NL80211_IFTYPE_NAN_DATA),
+	},
+};
+
 /* STA + SAP + SAP + P2P combination */
 static const struct ieee80211_iface_limit
 	wlan_hdd_sta_sap_sap_p2p_iface_limit[] = {
@@ -1165,6 +1180,13 @@ static struct ieee80211_iface_combination
 		.max_interfaces = 2,
 		.n_limits = ARRAY_SIZE(wlan_hdd_sap_nan_iface_limit),
 		.beacon_int_infra_match = true,
+	},
+	/* NAN + NDP */
+	{
+		.limits = wlan_hdd_nan_ndp_iface_limit,
+		.max_interfaces = 2,
+		.num_different_channels = 2,
+		.n_limits = ARRAY_SIZE(wlan_hdd_nan_ndp_iface_limit),
 	},
 #endif /* WLAN_FEATURE_NAN */
 	/* STA + STA + SAP + SAP */
