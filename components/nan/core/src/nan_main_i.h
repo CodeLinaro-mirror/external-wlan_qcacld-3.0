@@ -180,6 +180,7 @@ struct nan_psoc_priv_obj {
 	void *nan_local_sched_ctx;
 	void *nan_peer_sched_ctx;
 	void *nan_peer_params_ctx;
+	void *ndp_peer_delete_ctx;
 	struct qdf_mac_addr fw_nan_addr;
 	struct qdf_mac_addr ndp_peer_mac_addr[MAX_NDP_PEERS];
 	uint8_t num_ndp_peers;

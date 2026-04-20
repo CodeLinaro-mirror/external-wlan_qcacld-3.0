@@ -2218,6 +2218,8 @@ static void os_if_peer_departed_ind_handler(struct wlan_objmgr_vdev *vdev,
 	uint8_t vdev_id = wlan_vdev_get_id(vdev);
 	struct wlan_objmgr_psoc *psoc = wlan_vdev_get_psoc(vdev);
 	uint32_t active_peers = ucfg_nan_get_active_peers(vdev);
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request;
 
 	status = ucfg_nan_get_callbacks(psoc, &cb_obj);
 	if (QDF_IS_STATUS_ERROR(status)) {
@@ -2237,6 +2239,21 @@ static void os_if_peer_departed_ind_handler(struct wlan_objmgr_vdev *vdev,
 				&peer_ind->peer_mac_addr,
 				(active_peers == 0 ? true : false));
 
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_priv is NULL");
+		return;
+	}
+
+	request = osif_request_get(psoc_priv->ndp_peer_delete_ctx);
+	if (!request) {
+		osif_debug("Obsolete request");
+		return;
+	}
+
+	osif_request_complete(request);
+	osif_request_put(request);
+	
 	/* if no peer left, stop wait timer for NDP_END_ALL` */
 	if (!active_peers)
 		os_if_ndp_end_all_handler(vdev);
@@ -3787,13 +3804,20 @@ int os_if_process_nan_req(struct wlan_objmgr_pdev *pdev, uint8_t vdev_id,
 }
 
 #if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
-
+#define NAN_PEER_DELETE_TIMEOUT_MS 4000
 int os_if_nan_process_del_sta(uint8_t vdev_id,
 			       struct wlan_objmgr_psoc *psoc,
 			       const uint8_t *peer_addr)
 {
 	struct nan_del_sta_params *params;
 	QDF_STATUS status;
+	static const struct osif_request_params req_params = {
+		.priv_size = 0,
+		.timeout_ms = NAN_PEER_DELETE_TIMEOUT_MS,
+	};
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request = NULL;
+	int ret;
 
 	if (!psoc || !peer_addr) {
 		osif_err("Invalid input parameters");
@@ -3823,15 +3847,45 @@ int os_if_nan_process_del_sta(uint8_t vdev_id,
 
 	/* Call UCFG layer */
 	status = ucfg_nan_del_sta(psoc, params);
-
-	qdf_mem_free(params);
-
 	if (QDF_IS_STATUS_ERROR(status)) {
 		osif_err("Failed to delete NAN peer, status: %d", status);
-		return qdf_status_to_os_return(status);
+		ret = qdf_status_to_os_return(status);
+		goto end;
 	}
 
-	return 0;
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_nan_obj is null");
+		ret = -EINVAL;
+		goto end;
+	}
+
+	/* Allocate request for waiting on response */
+	request = osif_request_alloc(&req_params);
+	if (!request) {
+		osif_err("Request allocation failure");
+		ret = -ENOMEM;
+		goto end;
+	}
+
+	psoc_priv->ndp_peer_delete_ctx = osif_request_cookie(request);
+
+	/* Wait for response */
+	ret = osif_request_wait_for_response(request);
+	if (ret) {
+		osif_err("NAN peer params request timed out: %d", ret);
+		goto req_cleanup;
+	}
+
+	osif_debug("NDI peer deleted successfully");
+
+req_cleanup:
+	osif_request_put(request);
+	psoc_priv->ndp_peer_delete_ctx = NULL;
+
+end:
+	qdf_mem_free(params);
+	return ret;
 }
 
 #ifdef WLAN_LINK_STA_PARAMS_PRESENT
