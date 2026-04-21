@@ -28728,6 +28728,7 @@ static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 	nan_caps->n_antennas = caps.n_antennas;
 	nan_caps->max_channel_switch_time = caps.max_channel_switch_time;
 	nan_caps->dev_capabilities = caps.dev_capabilities;
+	nan_caps->assisted_dfs = 1;
 }
 #else
 static inline void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
