@@ -31,6 +31,7 @@
 #include "wmi_unified_api.h"
 #include "scheduler_api.h"
 #include <wmi_unified.h>
+#include "init_deinit_lmac.h"
 
 static QDF_STATUS target_if_nan_event_flush_cb(struct scheduler_msg *msg)
 {
@@ -1883,19 +1884,6 @@ target_if_nan_deregister_standard_mode_events(struct wlan_objmgr_psoc *psoc)
 	}
 
 	return status;
-}
-
-bool target_if_nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc)
-{
-	wmi_unified_t wmi_handle = lmac_get_wmi_unified_hdl(psoc);
-
-	if (!wmi_handle) {
-		target_if_err("wmi_handle is null");
-		return false;
-	}
-
-	return wmi_service_enabled(wmi_handle,
-				   wmi_service_nan_standard_mode_support);
 }
 
 /**

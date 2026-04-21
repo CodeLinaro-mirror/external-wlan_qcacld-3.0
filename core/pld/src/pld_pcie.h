@@ -1255,13 +1255,15 @@ pld_pcie_get_cpumask_for_wlan_tx_comp_interrupts(struct device *dev,
 static inline int
 pld_pcie_get_iova_info(struct device *dev, uint64_t *addr, uint64_t *size)
 {
-	return cnss_pci_get_iova_info(dev, addr, size);
+//	return cnss_pci_get_iova_info(dev, addr, size);
+	return 0;
 }
 
 static inline
 int pld_pcie_set_vendor_wonder_priv_data(const void *priv_data)
 {
-	return cnss_set_vendor_wonder_priv_data(priv_data);
+	return 0;
+//	return cnss_set_vendor_wonder_priv_data(priv_data);
 }
 #endif
 #endif

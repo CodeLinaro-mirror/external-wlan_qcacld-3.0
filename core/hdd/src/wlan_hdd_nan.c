@@ -828,6 +828,8 @@ void hdd_populate_nan_phy_caps(struct hdd_context *hdd_ctx, struct wma_tgt_cfg *
 
 		ht->ht_supported = (final_ht != 0);
 		if (ht->ht_supported) {
+			uint8_t i;
+
 			ht->cap = cpu_to_le16(final_ht);
 			/* A-MPDU factor: use a conservative default if host policy doesn't provide */
 			ht->ampdu_factor = IEEE80211_HT_MAX_AMPDU_64K;
@@ -909,6 +911,7 @@ int wlan_hdd_cfg80211_nan_set_local_sched(struct wiphy *wiphy,
 	struct hdd_adapter *adapter;
 	struct hdd_context *hdd_ctx;
 	int ret;
+	struct net_device *dev;
 
 	hdd_enter();
 	hdd_err("__DEBUG__");

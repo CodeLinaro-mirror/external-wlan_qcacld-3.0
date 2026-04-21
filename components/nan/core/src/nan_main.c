@@ -2309,6 +2309,7 @@ static QDF_STATUS nan_handle_peer_params_rsp(struct nan_peer_params_rsp *rsp)
 	struct wlan_objmgr_vdev *vdev = NULL;
 	struct nan_psoc_priv_obj *psoc_nan_obj;
 	QDF_STATUS status = QDF_STATUS_SUCCESS;
+	enum QDF_OPMODE opmode;
 
 	if (!rsp || !rsp->psoc) {
 		nan_err("Invalid parameters: rsp=%pK", rsp);
@@ -2823,6 +2824,27 @@ static QDF_STATUS nan_discovery_enable_req(struct nan_enable_req *req)
 	}
 
 	return tx_ops->nan_discovery_req_tx(req, NAN_ENABLE_REQ);
+}
+
+static QDF_STATUS nan_discovery_change_conf_req(
+						struct nan_change_conf_req *req)
+{
+	struct nan_psoc_priv_obj *psoc_nan_obj;
+	struct wlan_nan_tx_ops *tx_ops;
+
+	psoc_nan_obj = nan_get_psoc_priv_obj(req->psoc);
+	if (!psoc_nan_obj) {
+		nan_err("psoc_nan_obj is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	tx_ops = &psoc_nan_obj->tx_ops;
+	if (!tx_ops->nan_discovery_req_tx) {
+		nan_err("NAN Discovery tx op is NULL");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	return tx_ops->nan_discovery_req_tx(req, NAN_CHANGE_CONF_REQ);
 }
 
 static QDF_STATUS nan_discovery_generic_req(struct nan_generic_req *req)

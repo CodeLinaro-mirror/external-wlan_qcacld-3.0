@@ -33310,6 +33310,11 @@ static int wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 	if (errno)
 		return errno;
 
+	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno, (struct qdf_mac_addr *)mac)) {
+		osif_vdev_sync_op_stop(vdev_sync);
+		return errno;
+	}
+
 	errno = __wlan_hdd_cfg80211_add_station(wiphy, dev, mac, params);
 
 	osif_vdev_sync_op_stop(vdev_sync);
@@ -33327,11 +33332,6 @@ static int wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 	errno = osif_vdev_sync_op_start(dev, &vdev_sync);
 	if (errno)
 		return errno;
-
-	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno, (struct qdf_mac_addr *)mac)) {
-		osif_vdev_sync_op_stop(vdev_sync);
-		return errno;
-	}
 
 	errno = __wlan_hdd_cfg80211_add_station(wiphy, dev, mac, params);
 
@@ -35609,7 +35609,7 @@ wlan_hdd_cfg80211_stop_nan(struct wiphy *wiphy, struct wireless_dev *wdev)
 	struct osif_vdev_sync *vdev_sync;
 	int errno;
 
-	errno = osif_vdev_sync_op_start(wiphy_dev(wiphy), &vdev_sync);
+	errno = osif_vdev_sync_wdev_op_start(wdev, &vdev_sync);
 	if (errno)
 		return;
 
@@ -35688,7 +35688,7 @@ static int wlan_hdd_cfg80211_start_nan(struct wiphy *wiphy,
 	struct osif_vdev_sync *vdev_sync;
 	int errno;
 
-	errno = osif_vdev_sync_op_start(wiphy_dev(wiphy), &vdev_sync);
+	errno = osif_vdev_sync_wdev_op_start(wdev, &vdev_sync);
 	if (errno)
 		return errno;
 
@@ -35767,7 +35767,7 @@ static int wlan_hdd_cfg80211_nan_change_conf(struct wiphy *wiphy,
 	struct osif_vdev_sync *vdev_sync;
 	int errno;
 
-	errno = osif_vdev_sync_op_start(wiphy_dev(wiphy), &vdev_sync);
+	errno = osif_vdev_sync_wdev_op_start(wdev, &vdev_sync);
 	if (errno)
 		return errno;
 
