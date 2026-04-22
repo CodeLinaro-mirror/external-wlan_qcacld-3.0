@@ -756,8 +756,8 @@ QDF_STATUS ucfg_nan_discovery_req(void *in_req, uint32_t req_type)
 				len = sizeof(struct nan_enable_req) +
 					req->params.request_data_len;
 			} else {
-				wlan_objmgr_psoc_release_ref(psoc,
-							     WLAN_NAN_ID);
+			//	wlan_objmgr_psoc_release_ref(psoc,
+				//			     WLAN_NAN_ID);
 				return status;
 			}
 			break;
@@ -813,8 +813,8 @@ QDF_STATUS ucfg_nan_discovery_req(void *in_req, uint32_t req_type)
 				len = sizeof(struct nan_disable_req) +
 					req->params.request_data_len;
 			} else {
-				wlan_objmgr_psoc_release_ref(psoc,
-							     WLAN_NAN_ID);
+		//		wlan_objmgr_psoc_release_ref(psoc,
+		//					     WLAN_NAN_ID);
 				return status;
 			}
 			break;

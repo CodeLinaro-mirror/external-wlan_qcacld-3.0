@@ -43,7 +43,7 @@ static QDF_STATUS target_if_nan_event_flush_cb(struct scheduler_msg *msg)
 	}
 
 	psoc = ((struct nan_event_params *)msg->bodyptr)->psoc;
-	wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
+//	wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
 	qdf_mem_free(msg->bodyptr);
 	msg->bodyptr = NULL;
 
@@ -437,6 +437,12 @@ static int target_if_nan_disable_ind_handler(ol_scn_t scn, uint8_t *data,
 		return -EINVAL;
 	}
 
+	status = wlan_objmgr_psoc_try_get_ref(psoc, WLAN_NAN_ID);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		target_if_err("Failed to obtain psoc ref");
+		return -EACCES;
+	}
+
 	nan_rsp = qdf_mem_malloc(sizeof(*nan_rsp) + temp_evt_params.buf_len);
 	if (!nan_rsp)
 		return -ENOMEM;
@@ -500,6 +506,7 @@ static int target_if_nan_enable_rsp_handler(ol_scn_t scn, uint8_t *data,
 		qdf_mem_free(nan_rsp);
 		return -EACCES;
 	}
+
 	nan_rsp->evt_type = nan_event_id_enable_rsp;
 	nan_rsp->is_nan_enable_success = (fw_evt_params.status == 0);
 	nan_rsp->vdev_id = fw_evt_params.vdev_id;
@@ -1574,7 +1581,7 @@ int target_if_nan_rsp_handler(ol_scn_t scn, uint8_t *data, uint32_t len)
 	msg.type = nan_rsp->evt_type;
 	msg.callback = target_if_nan_event_dispatcher;
 	msg.flush_callback = target_if_nan_event_flush_cb;
-	target_if_debug("NAN Event sent: %d", msg.type);
+	target_if_err("NAN Event sent: %d", msg.type);
 	status = scheduler_post_message(QDF_MODULE_ID_TARGET_IF,
 					QDF_MODULE_ID_TARGET_IF,
 					QDF_MODULE_ID_TARGET_IF, &msg);
@@ -2160,7 +2167,7 @@ QDF_STATUS target_if_nan_register_events(struct wlan_objmgr_psoc *psoc)
 		return QDF_STATUS_E_FAILURE;
 	}
 
-#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+/*#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
 	ret = wmi_unified_register_event_handler(handle,
 		wmi_nan_local_schedule_cnf_event_id,
 		target_if_nan_local_schedule_cnf_handler,
@@ -2180,7 +2187,7 @@ QDF_STATUS target_if_nan_register_events(struct wlan_objmgr_psoc *psoc)
 		target_if_nan_deregister_events(psoc);
 		return QDF_STATUS_E_FAILURE;
 	}
-#endif
+#endif*/
 
 	return QDF_STATUS_SUCCESS;
 }

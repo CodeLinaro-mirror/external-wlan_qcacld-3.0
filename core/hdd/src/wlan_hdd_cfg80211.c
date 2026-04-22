@@ -28729,6 +28729,8 @@ static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 	nan_caps->max_channel_switch_time = caps.max_channel_switch_time;
 	nan_caps->dev_capabilities = caps.dev_capabilities;
 	nan_caps->assisted_dfs = 1;
+
+	hdd_nan_fill_wiphy_caps(hdd_ctx, nan_caps);
 }
 #else
 static inline void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
@@ -38575,7 +38577,7 @@ static void __wlan_hdd_cfg80211_update_mgmt_frame_registrations(
 	}
 
 	adapter = WLAN_HDD_GET_PRIV_PTR(dev);
-	if (hdd_validate_adapter(adapter)) {
+	if (!adapter) {
 		hdd_err("Invalid adapter");
 		return;
 	}
