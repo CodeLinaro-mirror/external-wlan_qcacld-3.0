@@ -514,6 +514,31 @@ bool hdd_any_valid_peer_present(struct wlan_hdd_link_info *link_info);
  *
  * Return: QDF_STATUS
  */
+/**
+ * hdd_sta_csa_received_handler() - STA CSA received event handler
+ * @psoc: PSOC object
+ * @vdev_id: vdev id
+ * @csa_event: CSA offload parameters
+ *
+ * Handles CSA IE received event for STA mode.
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS hdd_sta_csa_received_handler(struct wlan_objmgr_psoc *psoc,
+					uint8_t vdev_id,
+					struct csa_offload_params *csa_event);
+
+/**
+ * hdd_register_mlme_rx_ops() - Register HDD MLME rx ops with lmac_if
+ *
+ * Registers the HDD-specific MLME rx ops callback (e.g. STA CSA handler)
+ * via wlan_lmac_if_set_umac_mlme_rx_ops_registration_cb(). Must be called
+ * before wlan_global_lmac_if_open().
+ *
+ * Return: None
+ */
+void hdd_register_mlme_rx_ops(void);
+
 QDF_STATUS hdd_cm_register_cb(void);
 
 /**

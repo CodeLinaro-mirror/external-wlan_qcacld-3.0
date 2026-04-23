@@ -19883,6 +19883,8 @@ int hdd_wlan_startup(struct hdd_context *hdd_ctx)
 		goto free_iface_comb;
 	}
 
+	hdd_register_mlme_rx_ops();
+
 	errno = hdd_wlan_start_modules(hdd_ctx, false);
 	if (errno) {
 		hdd_err("Failed to start modules; errno:%d", errno);
