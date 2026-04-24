@@ -49,6 +49,7 @@
 #include "wlan_hdd_stats.h"
 #include <wlan_ipa_ucfg_api.h>
 #include "wlan_hdd_cm_api.h"
+#include "wlan_hdd_nan.h"
 
 /**
  * hdd_nan_datapath_target_config() - Configure NAN datapath features

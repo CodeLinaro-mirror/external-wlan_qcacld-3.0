@@ -3036,7 +3036,7 @@ os_if_nan_dfs_channel_availability_handler(
 	osif_debug("Notifying kernel: vdev_id=%u reason=%d",
 		   event->vdev_id, reason);
 
-	cfg80211_nan_channel_evac(wdev, reason, GFP_ATOMIC);
+//	cfg80211_nan_channel_evac(wdev, reason, GFP_ATOMIC);
 }
 #endif
 

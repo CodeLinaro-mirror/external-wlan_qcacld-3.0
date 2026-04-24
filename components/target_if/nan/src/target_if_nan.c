@@ -2110,6 +2110,8 @@ target_if_register_nan_std_mode_event_handler(struct wlan_objmgr_psoc *psoc)
 		return QDF_STATUS_E_FAILURE;
 	}
 #endif
+
+	return QDF_STATUS_SUCCESS;
 }
 #else
 static inline QDF_STATUS

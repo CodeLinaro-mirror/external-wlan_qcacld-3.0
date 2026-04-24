@@ -1679,6 +1679,20 @@ osif_twt_send_responder_disable_per_vdev(struct wlan_objmgr_psoc *psoc,
 	return status;
 }
 
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+static bool osif_mgr_nan_std_enable(void)
+{
+       osif_debug("don't disable TWT on conc");
+       return true;
+}
+#else
+static inline bool osif_mgr_nan_std_enable(void)
+{
+	return false;
+}
+#endif
+
+
 /**
  * osif_twt_concurrency_update_on_scc_mcc() - This function updates TWT for SCC
  * or MCC concurrency.
@@ -1735,7 +1749,8 @@ osif_twt_concurrency_update_on_scc_mcc(struct wlan_objmgr_pdev *pdev,
 		if (policy_mgr_is_vdev_ll_lt_sap(psoc, vdev_id) &&
 		    !twt_rsp_disable_svc)
 			return;
-
+		osif_debug("sheenam don't disable twt in case of conc");
+		return;
 		osif_debug("Concurrency exist on SAP/P2P GO vdev");
 		if (twt_arg->p2p_r2_mode || twt_arg->pcc_mode ||
 		    twt_rsp_disable_svc) {
@@ -1786,7 +1801,7 @@ osif_twt_concurrency_update_on_scc_mcc(struct wlan_objmgr_pdev *pdev,
 		if (twt_arg->p2p_r2_mode || twt_arg->pcc_mode) {
 			status = osif_twt_send_requestor_enable_cmd(psoc,
 								    mac_id);
-		} else {
+		} else if (!osif_mgr_nan_std_enable()){
 			if (policy_mgr_current_concurrency_is_mcc(psoc))
 				reason =
 					HOST_TWT_DISABLE_REASON_CONCURRENCY_MCC;

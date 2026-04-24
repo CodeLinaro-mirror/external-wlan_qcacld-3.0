@@ -1442,7 +1442,7 @@ static void wlan_hdd_set_nan_if_type(struct hdd_adapter *adapter)
 }
 #endif
 
-#ifdef NL80211_IFTYPE_NAN_DATA
+//#if defined(NL80211_IFTYPE_NAN_DATA)
 /**
  * hdd_nl_to_qdf_nan_data_iface_type() - Convert NL80211_IFTYPE_NAN_DATA
  * to QDF interface type
@@ -1467,30 +1467,36 @@ hdd_nl_to_qdf_nan_data_iface_type(enum nl80211_iftype nl_type,
 		return QDF_STATUS_E_NULL_VALUE;
 	}
 
+	hdd_err("__DEBUG__");
+
 	if (nl_type == NL80211_IFTYPE_NAN_DATA) {
 		if (!ucfg_nan_is_fw_support_standard_mode(hdd_ctx->psoc))
 			return QDF_STATUS_E_INVAL;
+
+		hdd_debug("__DEBUG__: NDI");
 		*out_qdf_type = QDF_NDI_MODE;
 		return QDF_STATUS_SUCCESS;
 	}
 
+
 	return QDF_STATUS_E_INVAL;
 }
-#else
+#if 0
 static inline QDF_STATUS
 hdd_nl_to_qdf_nan_data_iface_type(enum nl80211_iftype nl_type,
 				  enum QDF_OPMODE *out_qdf_type)
 {
+	hdd_debug("__DEBUG__: NDI is not defined");
 	return QDF_STATUS_E_INVAL;
 }
 #endif
 
-#ifdef NL80211_IFTYPE_NAN_DATA
+//#ifdef NL80211_IFTYPE_NAN_DATA
 static void wlan_hdd_set_nan_data_if_type(struct hdd_adapter *adapter)
 {
 	adapter->wdev.iftype = NL80211_IFTYPE_NAN_DATA;
 }
-#else
+#if 0
 static void wlan_hdd_set_nan_data_if_type(struct hdd_adapter *adapter)
 {
 	adapter->wdev.iftype = NL80211_IFTYPE_STATION;
@@ -1540,6 +1546,7 @@ QDF_STATUS hdd_nl_to_qdf_iface_type(enum nl80211_iftype nl_type,
 		}
 		fallthrough;
 	default:
+		hdd_debug("__DEBUG__");
 		/* Check if it's NAN_DATA type */
 		status = hdd_nl_to_qdf_nan_data_iface_type(nl_type,
 							   out_qdf_type);
@@ -1594,6 +1601,9 @@ static QDF_STATUS hdd_qdf_to_nl_iface_type(enum nl80211_iftype *nl_type,
 		break;
 	case QDF_WDS_MODE:
 		*nl_type = NL80211_IFTYPE_WDS;
+		break;
+	case QDF_NDI_MODE:
+		*nl_type = NL80211_IFTYPE_NAN_DATA;
 		break;
 	default:
 		status = wlan_hdd_convert_nan_qdf_mode_to_nl_type(nl_type,
@@ -4191,6 +4201,7 @@ static int hdd_cfg80211_validate_add_iface(struct hdd_context *hdd_ctx,
 			.radar_detect = 0,
 			.num_different_channels = 1,
 	};
+	int ret;
 
 	if (new_type > NL80211_IFTYPE_MAX)
 		return -EINVAL;
@@ -4205,16 +4216,22 @@ static int hdd_cfg80211_validate_add_iface(struct hdd_context *hdd_ctx,
 		if (hdd_is_interface_up(adapter)) {
 			wdev = &adapter->wdev;
 			if (wdev->iftype < NUM_NL80211_IFTYPES &&
-			    adapter->device_mode != QDF_P2P_DEVICE_MODE &&
-			    adapter->device_mode != QDF_NDI_MODE)
+			    adapter->device_mode != QDF_P2P_DEVICE_MODE)
 				params.iftype_num[wdev->iftype]++;
+				hdd_err("num %d new_type %d",  params.iftype_num[wdev->iftype], wdev->iftype);
 		}
 		hdd_adapter_dev_put_debug(adapter,
 					  NET_DEV_HOLD_ALLOW_NEW_INTF);
 	}
 
 	params.iftype_num[new_type]++;
-	return cfg80211_check_combinations(hdd_ctx->wiphy, &params);
+	hdd_err("num %d new_type %d",  params.iftype_num[new_type], new_type);
+
+	ret = cfg80211_check_combinations(hdd_ctx->wiphy, &params);
+	if (ret)
+		hdd_err("ret %d", ret);
+
+	return ret;
 }
 
 /**
@@ -10224,6 +10241,8 @@ struct hdd_adapter *hdd_open_adapter(struct hdd_context *hdd_ctx,
 			wlan_hdd_set_nan_data_if_type(adapter);
 		else
 			adapter->wdev.iftype = NL80211_IFTYPE_STATION;
+
+		hdd_debug("__DEBUG__: iftype %d", adapter->wdev.iftype);
 
 		adapter->device_mode = session_type;
 

@@ -1007,7 +1007,12 @@ static const struct ieee80211_iface_limit
 
 /* NAN + NDP disc combination */
 static const struct ieee80211_iface_limit
-	wlan_hdd_nan_ndp_iface_limit[] = {
+	wlan_hdd_sta_nan_ndp_iface_limit[] = {
+	{
+		/* STA */
+		.max = 1,
+		.types = BIT(NL80211_IFTYPE_STATION)
+	},
 	{
 		/* NAN */
 		.max = 1,
@@ -1183,10 +1188,10 @@ static struct ieee80211_iface_combination
 	},
 	/* NAN + NDP */
 	{
-		.limits = wlan_hdd_nan_ndp_iface_limit,
-		.max_interfaces = 2,
-		.num_different_channels = 2,
-		.n_limits = ARRAY_SIZE(wlan_hdd_nan_ndp_iface_limit),
+		.limits = wlan_hdd_sta_nan_ndp_iface_limit,
+		.max_interfaces = 3,
+		.num_different_channels = 3,
+		.n_limits = ARRAY_SIZE(wlan_hdd_sta_nan_ndp_iface_limit),
 	},
 #endif /* WLAN_FEATURE_NAN */
 	/* STA + STA + SAP + SAP */
@@ -27987,6 +27992,8 @@ static char *wlan_hdd_iface_debug_string(uint32_t iface_type)
 		return "NAN";
 	else if (iface_type == BIT(NL80211_IFTYPE_MONITOR))
 		return "MONITOR";
+	else if (iface_type == BIT(NL80211_IFTYPE_NAN_DATA))
+		return "NDI";
 
 	return "invalid iface";
 }
@@ -30012,7 +30019,7 @@ static int __wlan_hdd_change_station(struct wiphy *wiphy,
  * Return: 0 for success, error number on failure.
  */
 #ifdef WLAN_CFG80211_NETDEV_TO_WDEV_CONVERSION
-int wlan_hdd_change_station(struct wiphy *wiphy,
+static int wlan_hdd_change_station(struct wiphy *wiphy,
 			    struct wireless_dev *wdev,
 			    const u8 *mac,
 			    struct station_parameters *params)
@@ -30030,6 +30037,11 @@ int wlan_hdd_change_station(struct wiphy *wiphy,
 	if (!dev) {
 		hdd_err("netdev is null");
 		return -ENODEV;
+	}
+
+	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno, (struct qdf_mac_addr *)mac)) {
+		osif_vdev_sync_op_stop(vdev_sync);
+		return errno;
 	}
 
 	errno = __wlan_hdd_change_station(wiphy, dev, mac, params);
@@ -33294,6 +33306,11 @@ static int wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 		return errno;
 
 	dev = hdd_wdev_get_netdev(wdev);
+
+	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno, (struct qdf_mac_addr *)mac)) {
+		osif_vdev_sync_op_stop(vdev_sync);
+		return errno;
+	}
 	errno = __wlan_hdd_cfg80211_add_station(wiphy, dev, mac, params);
 
 	osif_vdev_sync_op_stop(vdev_sync);
@@ -33312,11 +33329,6 @@ static int wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 	errno = osif_vdev_sync_op_start(dev, &vdev_sync);
 	if (errno)
 		return errno;
-
-	if (wlan_hdd_cfg80211_handle_nan_peer(wiphy, dev, params, &errno, (struct qdf_mac_addr *)mac)) {
-		osif_vdev_sync_op_stop(vdev_sync);
-		return errno;
-	}
 
 	errno = __wlan_hdd_cfg80211_add_station(wiphy, dev, mac, params);
 
