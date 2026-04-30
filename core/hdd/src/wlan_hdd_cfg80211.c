@@ -29349,6 +29349,8 @@ static bool wlan_hdd_cfg80211_handle_nan_peer(struct wiphy *wiphy,
 	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
 	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
 
+	hdd_err("__DEBUG__: adapter->device_mode %d", adapter->device_mode);
+
 	if ((adapter->device_mode != QDF_NAN_DISC_MODE) && (adapter->device_mode != QDF_NDI_MODE))
 		return false;
 
@@ -30028,6 +30030,8 @@ static int wlan_hdd_change_station(struct wiphy *wiphy,
 	int errno;
 	struct osif_vdev_sync *vdev_sync;
 	struct net_device *dev;
+
+	hdd_err("__DEBUG__");
 
 	errno = osif_vdev_sync_wdev_op_start(wdev, &vdev_sync);
 	if (errno)
@@ -33301,6 +33305,7 @@ static int wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 	struct osif_vdev_sync *vdev_sync;
 	struct net_device *dev;
 
+	hdd_err("__DEBUG__");
 	errno = osif_vdev_sync_wdev_op_start(wdev, &vdev_sync);
 	if (errno)
 		return errno;

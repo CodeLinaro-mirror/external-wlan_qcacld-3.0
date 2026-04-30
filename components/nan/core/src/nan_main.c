@@ -2895,7 +2895,8 @@ QDF_STATUS nan_discovery_flush_callback(struct scheduler_msg *msg)
 		return QDF_STATUS_E_INVAL;
 	}
 
-//	wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
+//reshmi
+	wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
 	qdf_mem_free(msg->bodyptr);
 
 	return QDF_STATUS_SUCCESS;

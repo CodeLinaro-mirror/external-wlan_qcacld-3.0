@@ -43,7 +43,8 @@ static QDF_STATUS target_if_nan_event_flush_cb(struct scheduler_msg *msg)
 	}
 
 	psoc = ((struct nan_event_params *)msg->bodyptr)->psoc;
-//	wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
+//reshmi
+	wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
 	qdf_mem_free(msg->bodyptr);
 	msg->bodyptr = NULL;
 
@@ -390,7 +391,13 @@ static int target_if_nan_disable_rsp_handler(ol_scn_t scn, uint8_t *data,
 		return -ENOMEM;
 
 	qdf_mem_copy(nan_rsp, &temp_evt_params, sizeof(*nan_rsp));
-	nan_rsp->psoc = psoc;
+status = wlan_objmgr_psoc_try_get_ref(psoc, WLAN_NAN_ID);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		target_if_err("Failed to obtain psoc ref");
+		qdf_mem_free(nan_rsp);
+		return -EACCES;
+	}	
+nan_rsp->psoc = psoc;
 
 	msg.bodyptr = nan_rsp;
 	msg.type = nan_rsp->evt_type;

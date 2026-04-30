@@ -3431,11 +3431,15 @@ int os_if_nan_stop(struct wlan_objmgr_psoc *psoc, uint8_t vdev_id)
 	QDF_STATUS status;
 
 	nan_req = qdf_mem_malloc(sizeof(*nan_req));
-	if (!nan_req)
+//reshmi
+qdf_mem_zero(nan_req, sizeof(*nan_req)); 	
+if (!nan_req)
 		return -ENOMEM;
 
 	nan_req->psoc = psoc;
 	nan_req->vdev_id = vdev_id;
+//reshmi
+nan_req->params.request_data_len = 0; 
 	pdev = wlan_objmgr_get_pdev_by_id(psoc, 0, WLAN_NAN_ID);
 	if (!pdev) {
 		qdf_mem_free(nan_req);
