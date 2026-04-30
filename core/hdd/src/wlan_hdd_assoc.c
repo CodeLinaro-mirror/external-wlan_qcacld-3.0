@@ -3428,41 +3428,6 @@ hdd_indicate_ese_bcn_report_ind(const struct hdd_adapter *adapter,
 
 #endif /* FEATURE_WLAN_ESE */
 
-/*
- * hdd_roam_channel_switch_started_handler() - hdd channel switch started handler
- * @link_info: Link info pointer in HDD adapter
- * @roam_info: Pointer to roam info
- *
- * Handles the channel switch started indication for STA mode by scheduling
- * the CHAN_SWITCH_START_NOTIFY work, mirroring the SAP behavior triggered
- * when WMI_CSA_IE_RECEIVED_EVENTID is received.
- *
- * Return: None
- */
-static void
-hdd_roam_channel_switch_started_handler(struct wlan_hdd_link_info *link_info,
-					struct csr_roam_info *roam_info)
-{
-	struct switch_channel_ind *chan_sw_ind;
-
-	if (!roam_info || !roam_info->pSirSmeSwitchChInd) {
-		hdd_err("roam_info or chan switch ind is NULL");
-		return;
-	}
-
-	chan_sw_ind = roam_info->pSirSmeSwitchChInd;
-
-	link_info->ch_chng_info.freq = chan_sw_ind->freq;
-	link_info->ch_chng_info.ch_params = chan_sw_ind->chan_params;
-	link_info->ch_chng_info.ch_chng_type = CHAN_SWITCH_START_NOTIFY;
-
-	hdd_debug("STA CSA started: vdev %d freq %u width %d",
-		  link_info->vdev_id, chan_sw_ind->freq,
-		  chan_sw_ind->chan_params.ch_width);
-
-	qdf_sched_work(0, &link_info->ch_chng_info.chan_change_notify_work);
-}
-
 /**
  * hdd_sta_csa_received_handler() - STA CSA received event handler
  * @psoc: PSOC object
@@ -3479,7 +3444,6 @@ QDF_STATUS hdd_sta_csa_received_handler(struct wlan_objmgr_psoc *psoc,
 					struct csa_offload_params *csa_event)
 {
 	struct wlan_hdd_link_info *link_info;
-	struct hdd_adapter *adapter;
 	struct hdd_context *hdd_ctx;
 
 	hdd_ctx = cds_get_context(QDF_MODULE_ID_HDD);
@@ -3488,15 +3452,9 @@ QDF_STATUS hdd_sta_csa_received_handler(struct wlan_objmgr_psoc *psoc,
 		return QDF_STATUS_E_INVAL;
 	}
 
-	adapter = hdd_get_adapter_by_vdev(hdd_ctx, vdev_id);
-	if (!adapter) {
-		hdd_err("adapter is NULL for vdev %d", vdev_id);
-		return QDF_STATUS_E_INVAL;
-	}
-
-	link_info = adapter->deflink;
+	link_info = hdd_get_link_info_by_vdev(hdd_ctx, vdev_id);
 	if (!link_info) {
-		hdd_err("link_info is NULL for vdev %d", vdev_id);
+		hdd_err("link info is NULL for vdev %d", vdev_id);
 		return QDF_STATUS_E_INVAL;
 	}
 
