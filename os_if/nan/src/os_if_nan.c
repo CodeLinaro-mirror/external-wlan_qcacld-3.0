@@ -3002,6 +3002,7 @@ os_if_nan_dfs_channel_availability_handler(
 	struct vdev_osif_priv *osif_priv;
 	struct wireless_dev *wdev;
 	enum nl80211_channel_evac_reason reason;
+	struct cfg80211_chan_def chandef;
 
 	if (!vdev || !event) {
 		osif_err("Invalid parameters");
@@ -3036,7 +3037,7 @@ os_if_nan_dfs_channel_availability_handler(
 	osif_debug("Notifying kernel: vdev_id=%u reason=%d",
 		   event->vdev_id, reason);
 
-//	cfg80211_nan_channel_evac(wdev, reason, GFP_ATOMIC);
+	cfg80211_nan_channel_evac(wdev, &chandef, reason, GFP_ATOMIC);
 }
 #endif
 
