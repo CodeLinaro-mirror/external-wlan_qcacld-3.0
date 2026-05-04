@@ -244,6 +244,8 @@ enum nan_pasn_msg_type {
  *                          and channels for NAN data path
  * @NAN_LOCAL_SCHEDULE_RSP: NAN local schedule response from firmware with
  *                          status of the schedule configuration
+ * @NDP_CHANNEL_INFO: ndp channel info event
+>>>>>>> d27d40cedb... qcacld-3.0: NAN: Handle WMI_NDP_CHANNEL_INFO_EVENTID from firmware
  */
 enum nan_datapath_msg_type {
 	NAN_DATAPATH_INF_CREATE_REQ  = 0,
@@ -271,6 +273,7 @@ enum nan_datapath_msg_type {
 	NAN_PEER_SCHEDULE_RSP        = 0x23,
 	NAN_PEER_PARAMS_REQ          = 0x24,
 	NAN_PEER_PARAMS_RSP          = 0x25,
+	NDP_CHANNEL_INFO             = 19,
 };
 
 /**
@@ -1218,6 +1221,20 @@ struct nan_datapath_sch_update_event {
 	uint32_t num_ndp_instances;
 	struct nan_datapath_channel_info ch[NAN_CH_INFO_MAX_CHANNELS];
 	uint32_t ndp_instances[NDP_NUM_INSTANCE_ID];
+};
+
+/**
+ * struct nan_ndp_channel_info_event - NDP channel info event parameters
+ * @vdev: vdev associated with the NDP
+ * @peer_ndi_mac_addr: peer NDI MAC address
+ * @num_channels: number of channels
+ * @ch: channel info array
+ */
+struct nan_ndp_channel_info_event {
+	struct wlan_objmgr_vdev *vdev;
+	struct qdf_mac_addr peer_ndi_mac_addr;
+	uint32_t num_channels;
+	struct nan_datapath_channel_info ch[NAN_CH_INFO_MAX_CHANNELS];
 };
 
 /**

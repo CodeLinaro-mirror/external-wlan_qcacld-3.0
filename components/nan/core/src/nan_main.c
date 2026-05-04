@@ -2150,6 +2150,30 @@ static QDF_STATUS nan_handle_disable_ind(struct nan_event_params *nan_event,
 	return nan_disable_cleanup(nan_event->psoc);
 }
 
+static QDF_STATUS nan_handle_ndp_channel_info(
+				struct nan_ndp_channel_info_event *ev)
+{
+	struct wlan_objmgr_psoc *psoc;
+	struct wlan_objmgr_peer *peer;
+
+	psoc = wlan_vdev_get_psoc(ev->vdev);
+	if (!psoc) {
+		nan_err("psoc is NULL");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	peer = wlan_objmgr_get_peer_by_mac(psoc,
+					   ev->peer_ndi_mac_addr.bytes,
+					   WLAN_NAN_ID);
+	if (peer) {
+		wlan_dp_notify_ndp_channel_info(peer, &ev->ch[0],
+						ev->num_channels);
+		wlan_objmgr_peer_release_ref(peer, WLAN_NAN_ID);
+	}
+
+	return QDF_STATUS_SUCCESS;
+}
+
 static QDF_STATUS nan_handle_schedule_update(
 				struct nan_datapath_sch_update_event *ind)
 {
@@ -2520,6 +2544,9 @@ QDF_STATUS nan_datapath_event_handler(struct scheduler_msg *pe_msg)
 		break;
 	case NDP_SCHEDULE_UPDATE:
 		nan_handle_schedule_update(pe_msg->bodyptr);
+		break;
+	case NDP_CHANNEL_INFO:
+		nan_handle_ndp_channel_info(pe_msg->bodyptr);
 		break;
 	case NDP_HOST_UPDATE:
 		nan_handle_host_update(pe_msg->bodyptr, &cmd.vdev);
