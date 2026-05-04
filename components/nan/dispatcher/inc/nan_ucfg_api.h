@@ -554,6 +554,15 @@ bool ucfg_is_nan_allowed_on_freq(struct wlan_objmgr_pdev *pdev, uint32_t freq);
 bool ucfg_get_disable_6g_nan(struct wlan_objmgr_psoc *psoc);
 
 /**
+ * ucfg_nan_set_warmup_timer() - Set NAN warmup timer value
+ * @psoc: pointer to psoc object
+ * @value: NAN warmup timer value in seconds
+ *
+ * Return: None
+ */
+void ucfg_nan_set_warmup_timer(struct wlan_objmgr_psoc *psoc, uint32_t value);
+
+/**
  * ucfg_is_mlo_sta_nan_ndi_allowed()- Get support for MLO STA +
  * NAN Disc + NDI concurrency
  * @psoc: pointer to psoc object

@@ -869,6 +869,7 @@ struct nan_disable_req {
  * @pdev: Pointer to the pdev object
  * @vdev_id: vdev id
  * @nan_conf: internal nan configuration
+ * @warmup_timer_value: NAN WarmUp timer value in seconds
  * @params: NAN request structure containing message for the target
  */
 struct nan_enable_req {
@@ -880,6 +881,7 @@ struct nan_enable_req {
 	uint8_t vdev_id;
 	struct nan_conf nan_conf;
 #endif
+	uint32_t warmup_timer_value;
 	/* Variable length, do not add anything after this */
 	struct nan_msg_params params;
 };

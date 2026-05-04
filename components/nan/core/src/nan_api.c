@@ -549,6 +549,30 @@ bool wlan_get_disable_6g_nan(struct wlan_objmgr_psoc *psoc)
 	return nan_obj->cfg_param.disable_6g_nan;
 }
 
+void wlan_set_warmup_timer(struct wlan_objmgr_psoc *psoc, uint32_t value)
+{
+	struct nan_psoc_priv_obj *nan_obj = nan_get_psoc_priv_obj(psoc);
+
+	if (!nan_obj) {
+		nan_err("nan psoc priv object is NULL");
+		return;
+	}
+
+	nan_obj->warmup_timer_value = value;
+}
+
+uint32_t wlan_get_warmup_timer(struct wlan_objmgr_psoc *psoc)
+{
+	struct nan_psoc_priv_obj *nan_obj = nan_get_psoc_priv_obj(psoc);
+
+	if (!nan_obj) {
+		nan_err("nan psoc priv object is NULL");
+		return 0;
+	}
+
+	return nan_obj->warmup_timer_value;
+}
+
 QDF_STATUS nan_set_ndi_state(struct wlan_objmgr_vdev *vdev,
 			     enum nan_datapath_state state,
 			     const char *func)

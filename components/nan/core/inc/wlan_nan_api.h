@@ -313,6 +313,23 @@ bool wlan_is_nan_allowed_on_freq(struct wlan_objmgr_pdev *pdev, uint32_t freq);
 bool wlan_get_disable_6g_nan(struct wlan_objmgr_psoc *psoc);
 
 /**
+ * wlan_set_warmup_timer() - Set NAN warmup timer value
+ * @psoc: pointer to psoc object
+ * @value: NAN warmup timer value in seconds
+ *
+ * Return: None
+ */
+void wlan_set_warmup_timer(struct wlan_objmgr_psoc *psoc, uint32_t value);
+
+/**
+ * wlan_get_warmup_timer() - Get NAN warmup timer value
+ * @psoc: pointer to psoc object
+ *
+ * Return: NAN warmup timer value in seconds
+ */
+uint32_t wlan_get_warmup_timer(struct wlan_objmgr_psoc *psoc);
+
+/**
  * nan_set_ndi_state() - Set NDI state
  * @vdev: vdev context
  * @state: state

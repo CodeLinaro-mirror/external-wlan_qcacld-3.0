@@ -48,6 +48,11 @@ bool ucfg_get_disable_6g_nan(struct wlan_objmgr_psoc *psoc)
 
 }
 
+void ucfg_nan_set_warmup_timer(struct wlan_objmgr_psoc *psoc, uint32_t value)
+{
+	wlan_set_warmup_timer(psoc, value);
+}
+
 QDF_STATUS ucfg_nan_psoc_open(struct wlan_objmgr_psoc *psoc)
 {
 	return nan_cfg_psoc_open(psoc);

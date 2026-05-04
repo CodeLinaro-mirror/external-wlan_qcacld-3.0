@@ -10077,6 +10077,8 @@ wlan_hdd_wifi_test_config_policy[
 			.type = NLA_U8},
 		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_20MHZ_ONLY_STA] = {
 			.type = NLA_U8},
+		[QCA_WLAN_VENDOR_ATTR_CONFIG_NAN_WARMUP_TIMER] = {
+			.type = NLA_U16},
 
 };
 
@@ -19019,6 +19021,14 @@ BTM_REQ_RESP_DONE:
 			if (ret_val)
 				hdd_err("Failed to set STA 20 MHz only support");
 		}
+	}
+
+	cmd_id = QCA_WLAN_VENDOR_ATTR_CONFIG_NAN_WARMUP_TIMER;
+	if (tb[cmd_id]) {
+		uint16_t warmup_timer_val = nla_get_u16(tb[cmd_id]);
+
+		hdd_debug("NAN WarmUp timer value: %u seconds", warmup_timer_val);
+		ucfg_nan_set_warmup_timer(hdd_ctx->psoc, warmup_timer_val);
 	}
 
 	if (update_sme_cfg)

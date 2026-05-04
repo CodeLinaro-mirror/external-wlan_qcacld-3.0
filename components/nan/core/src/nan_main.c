@@ -2843,6 +2843,7 @@ static QDF_STATUS nan_discovery_enable_req(struct nan_enable_req *req)
 
 	psoc_nan_obj->nan_social_ch_2g_freq = req->social_chan_2g_freq;
 	psoc_nan_obj->nan_social_ch_5g_freq = req->social_chan_5g_freq;
+	req->warmup_timer_value = wlan_get_warmup_timer(req->psoc);
 
 	tx_ops = &psoc_nan_obj->tx_ops;
 	if (!tx_ops->nan_discovery_req_tx) {

@@ -159,6 +159,8 @@ struct nan_cfg_params {
  * @fw_nan_addr: NAN MAC address which is randomized by target
  * @ndp_peer_mac_addr: array of NDP peer MAC address
  * @num_ndp_peers: Num of existing NDP peers
+ * @warmup_timer_value: NAN WarmUp timer value in seconds, cached from
+ *  userspace to be used when starting a NAN cluster
  */
 struct nan_psoc_priv_obj {
 	qdf_spinlock_t lock;
@@ -184,6 +186,7 @@ struct nan_psoc_priv_obj {
 	struct qdf_mac_addr fw_nan_addr;
 	struct qdf_mac_addr ndp_peer_mac_addr[MAX_NDP_PEERS];
 	uint8_t num_ndp_peers;
+	uint32_t warmup_timer_value;
 };
 
 /**
