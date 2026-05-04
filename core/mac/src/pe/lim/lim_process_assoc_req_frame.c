@@ -2491,8 +2491,39 @@ static bool lim_is_pmkid_found_for_peer(struct mac_context *mac_ctx,
 	if (!found &&
 	    !cm_lookup_pmkid_using_bssid(mac_ctx->psoc, session->vdev_id,
 					 pmkid_cache)) {
-               qdf_mem_free(pmkid_cache);
-               return false;
+		/*
+		 * BSSID lookup failed. Try PMKID-only lookup as fallback.
+		 * This handles cases where peer MAC differs from cached BSSID
+		 * (e.g., NAN IDP where PMKSA is cached with NMI but connection
+		 * comes from a different interface MAC).
+		 */
+		struct wlan_crypto_pmksa *pmksa_by_pmkid = NULL;
+		struct wlan_objmgr_vdev *vdev;
+
+		vdev = wlan_objmgr_get_vdev_by_id_from_psoc(mac_ctx->psoc,
+							    session->vdev_id,
+							    WLAN_MLME_CM_ID);
+		if (vdev && pmkid_count > 0) {
+			pmksa_by_pmkid = wlan_crypto_get_pmksa_by_pmkid(vdev,
+									pmkid);
+			if (pmksa_by_pmkid) {
+				pe_debug("PMKID-only lookup succeeded");
+				qdf_mem_copy(pmkid_cache->pmkid,
+					     pmksa_by_pmkid->pmkid,
+					     sizeof(pmkid_cache->pmkid));
+				qdf_mem_copy(pmkid_cache->pmk,
+					     pmksa_by_pmkid->pmk,
+					     pmksa_by_pmkid->pmk_len);
+				pmkid_cache->pmk_len = pmksa_by_pmkid->pmk_len;
+				found = true;
+			}
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_MLME_CM_ID);
+		}
+
+		if (!found) {
+			qdf_mem_free(pmkid_cache);
+			return false;
+		}
 	}
 
 	session_pmkid = pmkid_cache->pmkid;
