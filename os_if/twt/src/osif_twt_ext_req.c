@@ -124,6 +124,7 @@ static int osif_is_twt_command_allowed(struct wlan_objmgr_psoc *psoc,
 {
 	enum QDF_OPMODE mode = wlan_vdev_mlme_get_opmode(vdev);
 	uint8_t vdev_id = wlan_vdev_get_id(vdev);
+	bool twt_con = false;
 
 	if (mode == QDF_P2P_GO_MODE || mode == QDF_SAP_MODE)
 		return 0;
@@ -145,11 +146,12 @@ static int osif_is_twt_command_allowed(struct wlan_objmgr_psoc *psoc,
 		osif_err_rl("vdev:%d Scan in progress", vdev_id);
 		return -EBUSY;
 	}
-
+	ucfg_twt_cfg_get_twt_concurrency_enable(vdev, &twt_con);
+	osif_debug("twt con enabled %d", twt_con);
 	if (cmd == WLAN_TWT_SETUP &&
-	    !osif_twt_setup_conc_allowed(psoc, vdev)) {
+	    (!osif_twt_setup_conc_allowed(psoc, vdev))) {
 		osif_err_rl("TWT setup reject: SCC or MCC concurrency exists");
-		return -EAGAIN;
+		//return -EAGAIN;
 	}
 
 	return 0;
@@ -586,12 +588,12 @@ osif_send_twt_setup_req(struct wlan_objmgr_vdev *vdev,
 	}
 
 	opmode = wlan_vdev_mlme_get_opmode(vdev);
+	osif_debug("sheenam bcast flag %d", twt_params->flag_bcast);
 	if (twt_params->flag_bcast &&
 	    (opmode == QDF_P2P_GO_MODE || opmode == QDF_SAP_MODE)) {
 		ret = 0;
 		goto cleanup;
 	}
-
 	twt_cmd = HOST_TWT_ADD_DIALOG_CMDID;
 	status = osif_twt_ack_wait_response(psoc, request, twt_cmd);
 	if (QDF_IS_STATUS_ERROR(status)) {
@@ -1142,7 +1144,7 @@ int osif_twt_setup_req(struct wlan_objmgr_vdev *vdev,
 			osif_err("Unable to find bss chan");
 			return -EINVAL;
 		}
-
+		osif_debug("sheenam bss freq %d", bss_chan->ch_freq);
 		band = wlan_reg_freq_to_band((qdf_freq_t)bss_chan->ch_freq);
 		if (band == REG_BAND_UNKNOWN) {
 			osif_err("Invalid bss freq");
@@ -1693,6 +1695,20 @@ static inline bool osif_mgr_nan_std_enable(void)
 #endif
 
 
+
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+static bool osif_mgr_nan_std_enable(void)
+{
+       osif_debug("don't disable TWT on conc");
+       return true;
+}
+#else
+static inline bool osif_mgr_nan_std_enable(void)
+{
+       return false;
+}
+#endif
+
 /**
  * osif_twt_concurrency_update_on_scc_mcc() - This function updates TWT for SCC
  * or MCC concurrency.
@@ -1798,7 +1814,7 @@ osif_twt_concurrency_update_on_scc_mcc(struct wlan_objmgr_pdev *pdev,
 		fallthrough;
 	case QDF_STA_MODE:
 		osif_debug("Concurrency exist on STA/P2P CLI vdev");
-		if (twt_arg->p2p_r2_mode || twt_arg->pcc_mode) {
+		if (twt_arg->p2p_r2_mode || twt_arg->pcc_mode || osif_mgr_nan_std_enable()) {
 			status = osif_twt_send_requestor_enable_cmd(psoc,
 								    mac_id);
 		} else if (!osif_mgr_nan_std_enable()){

@@ -59,6 +59,19 @@ static inline void if_mgr_nan_con_disable(bool *disable_nan)
 {}
 #endif
 
+#if defined(WLAN_SUPPORT_TWT) && defined(WLAN_TWT_CONV_SUPPORTED)
+void if_mgr_nan_con_enable(bool *disable_nan)
+{
+	ifmgr_debug("STA + STA + NAN is allowed")
+	*disable_nan = false;
+}
+#else
+void if_mgr_nan_con_enable(bool *disable_nan)
+{
+	return disable_nan;
+}
+#endif
+
 QDF_STATUS if_mgr_connect_start(struct wlan_objmgr_vdev *vdev,
 				struct if_mgr_event_data *event_data)
 {
@@ -118,6 +131,9 @@ QDF_STATUS if_mgr_connect_start(struct wlan_objmgr_vdev *vdev,
 		if (op_mode == QDF_P2P_CLIENT_MODE &&
 		    ucfg_nan_is_sta_p2p_ndp_supported(psoc))
 			disable_nan = false;
+
+		if (op_mode == QDF_STA_MODE && sta_cnt >= 1)
+			if_mgr_nan_con_enable(&disable_nan);
 
 		if (disable_nan)
 			ucfg_nan_disable_concurrency(psoc);

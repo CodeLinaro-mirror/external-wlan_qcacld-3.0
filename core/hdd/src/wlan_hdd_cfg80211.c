@@ -15051,6 +15051,7 @@ static inline int
 hdd_set_twt_concurrency_enable(struct wlan_hdd_link_info *link_info,
 				const struct nlattr *attr)
 {
+	hdd_debug("TWT feature is not enabled");
 	return -EINVAL;
 }
 
@@ -15058,6 +15059,7 @@ static inline int
 hdd_set_allow_btwt_id0(struct wlan_hdd_link_info *link_info,
 			const struct nlattr *attr)
 {
+	hdd_debug("TWT feature is not enabled");
 	return -EINVAL;
 }
 #endif
