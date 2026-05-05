@@ -3731,4 +3731,9 @@ QDF_STATUS nan_del_sta(struct nan_del_sta_params *params)
 
 	return QDF_STATUS_SUCCESS;
 }
+
+bool nan_is_fw_support_ap_assisted_dfs(struct wlan_objmgr_psoc *psoc)
+{
+	return tgt_nan_is_fw_support_ap_assisted_dfs(psoc);
+}
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */

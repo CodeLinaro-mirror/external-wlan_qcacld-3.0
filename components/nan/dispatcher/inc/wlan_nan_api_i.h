@@ -149,6 +149,15 @@ wlan_nan_get_24ghz_social_ch_freq(struct wlan_objmgr_pdev *pdev);
  * Return: true if NAN standard mode supported by FW otherwise false
  */
 bool tgt_nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc);
+
+/**
+ * tgt_nan_is_fw_support_ap_assisted_dfs() - wrapper API for function
+ * target_if_nan_is_fw_support_ap_assisted_dfs()
+ * @psoc: pointer to PSOC object
+ *
+ * Return: true if NAN AP-assisted DFS operation supported by FW else false
+ */
+bool tgt_nan_is_fw_support_ap_assisted_dfs(struct wlan_objmgr_psoc *psoc);
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
 #else
 static inline
