@@ -2155,6 +2155,9 @@ static QDF_STATUS nan_handle_ndp_channel_info(
 {
 	struct wlan_objmgr_psoc *psoc;
 	struct wlan_objmgr_peer *peer;
+	struct nan_psoc_priv_obj *psoc_nan_obj;
+	struct nan_vdev_priv_obj *vdev_nan_obj;
+	void (*nan_conc_callback)(void);
 
 	psoc = wlan_vdev_get_psoc(ev->vdev);
 	if (!psoc) {
@@ -2166,10 +2169,47 @@ static QDF_STATUS nan_handle_ndp_channel_info(
 					   ev->peer_ndi_mac_addr.bytes,
 					   WLAN_NAN_ID);
 	if (peer) {
+		nan_debug("peer is found");
 		wlan_dp_notify_ndp_channel_info(peer, &ev->ch[0],
 						ev->num_channels);
 		wlan_objmgr_peer_release_ref(peer, WLAN_NAN_ID);
 	}
+
+	psoc_nan_obj = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_nan_obj) {
+		nan_err("psoc_nan_obj is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	vdev_nan_obj = nan_get_vdev_priv_obj(confirm->vdev);
+	if (!vdev_nan_obj) {
+		nan_err("vdev_nan_obj is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	if (!vdev_nan_obj->ndp_init_done) {
+		nan_debug("__init_done");
+		/*
+		 * If this is the NDI's first NDP, store the NDP instance in
+		 * vdev object as its primary connection. If this instance ends
+		 * the second NDP should take its place.
+		 */
+		qdf_mem_copy(vdev_nan_obj->primary_peer_mac.bytes,
+			     &ev->peer_ndi_mac_addr, QDF_MAC_ADDR_SIZE);
+
+		psoc_nan_obj->cb_obj.update_ndi_conn(vdev_id, &ev>ch[0]);
+
+		if (NAN_CONCURRENCY_SUPPORTED(psoc)) {
+			ndi_update_policy_mgr_conn_table(ev->ch[0].freq, psoc,
+							 vdev_id);
+			vdev_nan_obj->ndp_init_done = true;
+
+			nan_conc_callback = psoc_nan_obj->cb_obj.nan_concurrency_update;
+			if (nan_conc_callback)
+				nan_conc_callback();
+		}
+	}
+
 
 	return QDF_STATUS_SUCCESS;
 }
