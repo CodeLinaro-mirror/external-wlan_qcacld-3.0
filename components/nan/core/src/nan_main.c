@@ -2181,13 +2181,15 @@ static QDF_STATUS nan_handle_ndp_channel_info(
 		return QDF_STATUS_E_NULL_VALUE;
 	}
 
-	vdev_nan_obj = nan_get_vdev_priv_obj(confirm->vdev);
+	vdev_nan_obj = nan_get_vdev_priv_obj(ev->vdev);
 	if (!vdev_nan_obj) {
 		nan_err("vdev_nan_obj is null");
 		return QDF_STATUS_E_NULL_VALUE;
 	}
 
 	if (!vdev_nan_obj->ndp_init_done) {
+		uint8_t vdev_id;
+
 		nan_debug("__init_done");
 		/*
 		 * If this is the NDI's first NDP, store the NDP instance in
@@ -2197,7 +2199,8 @@ static QDF_STATUS nan_handle_ndp_channel_info(
 		qdf_mem_copy(vdev_nan_obj->primary_peer_mac.bytes,
 			     &ev->peer_ndi_mac_addr, QDF_MAC_ADDR_SIZE);
 
-		psoc_nan_obj->cb_obj.update_ndi_conn(vdev_id, &ev>ch[0]);
+		vdev_id = wlan_vdev_get_id(ev->vdev);
+		psoc_nan_obj->cb_obj.update_ndi_conn(vdev_id, &ev->ch[0]);
 
 		if (NAN_CONCURRENCY_SUPPORTED(psoc)) {
 			ndi_update_policy_mgr_conn_table(ev->ch[0].freq, psoc,
