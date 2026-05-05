@@ -1694,21 +1694,6 @@ static inline bool osif_mgr_nan_std_enable(void)
 }
 #endif
 
-
-
-#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
-static bool osif_mgr_nan_std_enable(void)
-{
-       osif_debug("don't disable TWT on conc");
-       return true;
-}
-#else
-static inline bool osif_mgr_nan_std_enable(void)
-{
-       return false;
-}
-#endif
-
 /**
  * osif_twt_concurrency_update_on_scc_mcc() - This function updates TWT for SCC
  * or MCC concurrency.

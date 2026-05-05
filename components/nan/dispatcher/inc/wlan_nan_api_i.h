@@ -159,6 +159,7 @@ bool tgt_nan_is_fw_support_standard_mode(struct wlan_objmgr_psoc *psoc);
  */
 bool tgt_nan_is_fw_support_ap_assisted_dfs(struct wlan_objmgr_psoc *psoc);
 
+static inline
 bool wlan_is_nan_std_mode_enabled(struct wlan_objmgr_psoc *psoc) {
        return tgt_nan_is_fw_support_standard_mode(psoc);
 }

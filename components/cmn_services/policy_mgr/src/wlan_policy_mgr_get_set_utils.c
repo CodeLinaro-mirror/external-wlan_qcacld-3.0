@@ -407,7 +407,7 @@ policy_mgr_update_dfs_master_dynamic_enabled(struct wlan_objmgr_psoc *psoc,
 	}
 
 	if ((mode == QDF_P2P_GO_MODE && cfg_sta_dfs_ch_peer_scc) ||
-	    (mode == QDF_SAP_MODE) && wlan_is_nan_std_mode_enabled(psoc)) {
+	    ((mode == QDF_SAP_MODE) && wlan_is_nan_std_mode_enabled(psoc))) {
 		policy_mgr_debug("FOR GO/SAP check concurrency as cfg_sta_dfs_ch_peer_scc %d",
 				 cfg_sta_dfs_ch_peer_scc);
 		goto check_concurrency;
