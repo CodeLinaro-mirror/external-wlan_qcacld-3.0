@@ -60,12 +60,15 @@ static inline void if_mgr_nan_con_disable(bool *disable_nan)
 #endif
 
 #if defined(WLAN_SUPPORT_TWT) && defined(WLAN_TWT_CONV_SUPPORTED)
+static
 void if_mgr_nan_con_enable(bool *disable_nan)
 {
-	ifmgr_debug("STA + STA + NAN is allowed")
+	//check for FW
+	ifmgr_debug("STA + STA + NAN is allowed");
 	*disable_nan = false;
 }
 #else
+static inline 
 void if_mgr_nan_con_enable(bool *disable_nan)
 {
 	return disable_nan;
