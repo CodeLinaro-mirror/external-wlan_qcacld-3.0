@@ -3672,7 +3672,7 @@ int os_if_process_nan_req(struct wlan_objmgr_pdev *pdev, uint8_t vdev_id,
 	uint32_t nan_subcmd;
 	struct nlattr *tb[QCA_WLAN_VENDOR_ATTR_NAN_PARAMS_MAX + 1];
 	struct wlan_objmgr_psoc *psoc = wlan_pdev_get_psoc(pdev);
-
+	osif_info("sheenam");
 	if (wlan_cfg80211_nla_parse(tb, QCA_WLAN_VENDOR_ATTR_NAN_PARAMS_MAX,
 				    data, data_len, nan_attr_policy)) {
 		osif_err("Invalid NAN vendor command attributes");

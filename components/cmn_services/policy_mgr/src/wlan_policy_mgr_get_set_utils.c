@@ -406,8 +406,9 @@ policy_mgr_update_dfs_master_dynamic_enabled(struct wlan_objmgr_psoc *psoc,
 		return true;
 	}
 
-	if (mode == QDF_P2P_GO_MODE && cfg_sta_dfs_ch_peer_scc) {
-		policy_mgr_debug("FOR GO check concurrency as cfg_sta_dfs_ch_peer_scc %d",
+	if ((mode == QDF_P2P_GO_MODE && cfg_sta_dfs_ch_peer_scc) ||
+	    (mode == QDF_SAP_MODE) && wlan_is_nan_std_mode_enabled(psoc)) {
+		policy_mgr_debug("FOR GO/SAP check concurrency as cfg_sta_dfs_ch_peer_scc %d",
 				 cfg_sta_dfs_ch_peer_scc);
 		goto check_concurrency;
 	}
@@ -13165,9 +13166,10 @@ bool policy_mgr_is_sap_allowed_on_dfs_freq(struct wlan_objmgr_pdev *pdev,
 	wlan_objmgr_vdev_release_ref(vdev, WLAN_POLICY_MGR_ID);
 	vdev = NULL;
 
-	if (mode == QDF_P2P_GO_MODE && cfg_sta_dfs_ch_peer_scc && sta_cnt > 0 &&
-	    vdev_in_init_state) {
-		policy_mgr_debug("Allow P2P/GO on STA DFS freq: %d chan due to cfg_sta_dfs_ch_peer_scc %d",
+	if ((mode == QDF_P2P_GO_MODE && cfg_sta_dfs_ch_peer_scc) ||
+	    (mode == QDF_SAP_MODE && wlan_is_nan_std_mode_enabled(psoc)) &&
+	    (sta_cnt > 0 && vdev_in_init_state)) {
+		policy_mgr_debug("Allow P2P/GO/SAP on STA DFS freq: %d chan due to cfg_sta_dfs_ch_peer_scc %d",
 				 ch_freq, cfg_sta_dfs_ch_peer_scc);
 		return true;
 	}

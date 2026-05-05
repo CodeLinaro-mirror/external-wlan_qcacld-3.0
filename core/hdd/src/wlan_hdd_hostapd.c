@@ -131,7 +131,7 @@
 #include "wlan_objmgr_vdev_obj.h"
 #endif
 #include "wlan_hdd_uhr.h"
-
+#include "wlan_nan_api_i.h"
 #define ACS_SCAN_EXPIRY_TIMEOUT_S 4
 
 /*
@@ -4991,11 +4991,15 @@ sap_restart:
 	 * cfg_sta_dfs_ch_peer_scc feature.
 	 */
 	policy_mgr_get_cfg_sta_dfs_ch_peer_scc(psoc, &cfg_sta_dfs_ch_peer_scc);
-	if (ap_adapter->device_mode == QDF_P2P_GO_MODE &&
-	    WLAN_REG_IS_5GHZ_CH_FREQ(intf_ch_freq) &&
-	    ch_params.ch_width > CH_WIDTH_80MHZ && cfg_sta_dfs_ch_peer_scc &&
-	    wlan_reg_is_dfs_for_freq(hdd_ctx->pdev, hdd_ap_ctx->sap_config.chan_freq)) {
-		hdd_debug("GO Vdev %d Downgrade BW to 80M to avoid DFS standalone",
+	if ((ap_adapter->device_mode == QDF_P2P_GO_MODE &&
+	     cfg_sta_dfs_ch_peer_scc) ||
+	     ((ap_adapter->device_mode == QDF_SAP_MODE) &&
+	      wlan_is_nan_std_mode_enabled(hdd_ctx->psoc)) && /*&& !standalone sap allowed on DFS) &&*/
+	     (WLAN_REG_IS_5GHZ_CH_FREQ(intf_ch_freq) &&
+	     (ch_params.ch_width > CH_WIDTH_80MHZ) &&
+	     (wlan_reg_is_dfs_for_freq(hdd_ctx->pdev,
+	     hdd_ap_ctx->sap_config.chan_freq)))) {
+		hdd_debug("GO/SAP Vdev %d Downgrade BW to 80M to avoid DFS standalone",
 			  vdev_id);
 		ch_params.ch_width = CH_WIDTH_80MHZ;
 	}
