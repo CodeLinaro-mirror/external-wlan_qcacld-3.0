@@ -493,6 +493,9 @@ ucfg_twt_cfg_set_allow_btwt_id0(struct wlan_objmgr_vdev *vdev, bool val);
  */
 QDF_STATUS
 ucfg_twt_cfg_set_twt_concurrency_enable(struct wlan_objmgr_vdev *vdev, bool val);
+
+QDF_STATUS
+ucfg_twt_cfg_get_twt_concurrency_enable(struct wlan_objmgr_vdev *vdev, bool *val);
 #else
 static inline
 QDF_STATUS

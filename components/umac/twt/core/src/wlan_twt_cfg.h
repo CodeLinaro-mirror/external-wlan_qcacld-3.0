@@ -124,6 +124,9 @@ wlan_twt_get_responder_support_for_ht_vht_mode(struct wlan_objmgr_psoc *psoc,
 QDF_STATUS
 wlan_twt_cfg_set_twt_concurrency_enable(struct wlan_objmgr_vdev *vdev,
 					bool val);
+QDF_STATUS
+wlan_twt_cfg_get_twt_concurrency_enable(struct wlan_objmgr_vdev *vdev,
+					bool *val);
 
 /**
  * wlan_twt_cfg_set_allow_btwt_id0() - Set allow broadcast TWT ID 0

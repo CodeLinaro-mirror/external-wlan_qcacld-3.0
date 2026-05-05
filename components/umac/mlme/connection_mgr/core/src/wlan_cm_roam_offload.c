@@ -55,6 +55,8 @@
 #include "wlan_cm_public_struct.h"
 #include "wlan_policy_mgr_i.h"
 #include <wlan_mlo_link_recfg.h>
+#include "wlan_twt_ucfg_ext_api.h"
+//#include <wlan_twt_cfg.h>
 
 #define MIN_FIRST_BMISS_CNT 2
 #define MIN_FINAL_BMISS_CNT 5
@@ -3485,11 +3487,15 @@ cm_roam_mlo_config(struct wlan_objmgr_psoc *psoc,
 {
 	struct wlan_roam_mlo_config *roam_mlo_params;
 	struct rso_config *rso_cfg;
+	bool con_enable = false;
 
 	roam_mlo_params = &start_req->roam_mlo_params;
 	roam_mlo_params->vdev_id = wlan_vdev_get_id(vdev);
+	ucfg_twt_cfg_get_twt_concurrency_enable(vdev, &con_enable);
 	roam_mlo_params->support_link_num =
 		wlan_mlme_get_sta_mlo_conn_max_num(psoc);
+	if (con_enable)
+		roam_mlo_params->support_link_num = 1;
 	roam_mlo_params->support_link_band =
 		wlan_mlme_get_sta_mlo_conn_band_bmp(psoc);
 	roam_mlo_params->mlo_5gl_5gh_mlsr =

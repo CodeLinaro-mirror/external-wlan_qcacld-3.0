@@ -652,6 +652,29 @@ wlan_twt_cfg_set_twt_concurrency_enable(struct wlan_objmgr_vdev *vdev,
 }
 
 QDF_STATUS
+wlan_twt_cfg_get_twt_concurrency_enable(struct wlan_objmgr_vdev *vdev,
+					bool *val)
+{
+	struct twt_vdev_priv_obj *twt_vdev_obj;
+
+	if (!vdev) {
+		twt_err("vdev is NULL");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	twt_vdev_obj = wlan_objmgr_vdev_get_comp_private_obj(vdev,
+							     WLAN_UMAC_COMP_TWT);
+	if (!twt_vdev_obj) {
+		twt_err("twt vdev component object is NULL");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	*val = twt_vdev_obj->twt_concurrency_enable;
+
+	return QDF_STATUS_SUCCESS;
+}
+
+QDF_STATUS
 wlan_twt_cfg_set_allow_btwt_id0(struct wlan_objmgr_vdev *vdev, bool val)
 {
 	struct twt_vdev_priv_obj *twt_vdev_obj;
