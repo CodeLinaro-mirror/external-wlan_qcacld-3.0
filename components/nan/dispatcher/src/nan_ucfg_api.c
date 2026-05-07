@@ -710,6 +710,118 @@ bool ucfg_is_nan_disc_active(struct wlan_objmgr_psoc *psoc)
 	return nan_is_disc_active(psoc);
 }
 
+#define NAN_PASN_PEER_DELETE_ALL_TIMEOUT_MS 4000
+/**
+ * ucfg_nan_pasn_peer_delete_all() - This API post NAN peer delete all
+ * meessage to the scheduler and wait for NAN peer delete response.
+ * @psoc: pointer to PSOC object
+ *
+ * Return: status of operation
+ */
+static QDF_STATUS ucfg_nan_pasn_peer_delete_all(struct wlan_objmgr_psoc *psoc)
+{
+	struct wlan_objmgr_vdev *vdev;
+	uint8_t vdev_id;
+	QDF_STATUS status = QDF_STATUS_SUCCESS;
+	struct scheduler_msg msg = {0};
+	struct nan_pasn_peer_req *req;
+	struct nan_vdev_priv_obj *nan_vdev_obj;
+	int err;
+	struct osif_request *request = NULL;
+	struct nan_psoc_priv_obj *psoc_priv;
+	static const struct osif_request_params params = {
+		.priv_size = 0,
+		.timeout_ms = NAN_PASN_PEER_DELETE_ALL_TIMEOUT_MS,
+	};
+
+	if (!nan_is_pairing_allowed(psoc)) {
+		nan_debug("NAN pairing is not allowed");
+		return QDF_STATUS_SUCCESS;
+	}
+
+	vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(psoc, QDF_NAN_DISC_MODE,
+							WLAN_NAN_ID);
+	if (!vdev) {
+		mlme_err("Vdev is not found");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	vdev_id = wlan_vdev_get_id(vdev);
+
+	nan_vdev_obj = nan_get_vdev_priv_obj(vdev);
+	if (!nan_vdev_obj) {
+		nan_err("NAN vdev priv obj is null");
+		status = QDF_STATUS_E_NULL_VALUE;
+		goto error;
+	}
+
+	if (!nan_vdev_obj->num_pasn_peers ||
+	    nan_vdev_obj->is_delete_all_pasn_peer_in_progress) {
+		nan_debug("num pasn peer %d peer_deletion %d",
+			  nan_vdev_obj->num_pasn_peers,
+			  nan_vdev_obj->is_delete_all_pasn_peer_in_progress);
+		goto ref_rel;
+	}
+
+	nan_vdev_obj->is_delete_all_pasn_peer_in_progress = true;
+
+	request = osif_request_alloc(&params);
+	if (!request) {
+		nan_err("Request allocation failure");
+		status = QDF_STATUS_E_NOMEM;
+		goto ref_rel;
+	}
+
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		nan_err("psoc_nan_obj is null");
+		status = QDF_STATUS_E_INVAL;
+		goto ref_rel;
+	}
+
+	psoc_priv->nan_delete_all_peer_ctx = osif_request_cookie(request);
+
+	req = qdf_mem_malloc(sizeof(*req));
+	if (!req) {
+		status = QDF_STATUS_E_NOMEM;
+		goto ref_rel;
+	}
+
+	req->vdev_id = vdev_id;
+	req->psoc = psoc;
+
+	msg.type = NAN_PASN_PEER_DELETE_ALL_REQ;
+	msg.bodyptr = req;
+	msg.callback = nan_pasn_scheduled_handler;
+	msg.flush_callback = nan_pasn_flush_callback;
+
+	status = scheduler_post_message(QDF_MODULE_ID_NAN,
+					QDF_MODULE_ID_NAN,
+					QDF_MODULE_ID_OS_IF, &msg);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		nan_err("failed to post msg to NAN component, status: %d",
+			status);
+		nan_pasn_flush_callback(&msg);
+		goto ref_rel;
+	}
+
+	err = osif_request_wait_for_response(request);
+	if (err) {
+		nan_err("NAN Delete all peer timed out waiting for confirmation");
+		status = QDF_STATUS_E_TIMEOUT;
+	}
+
+ref_rel:
+	nan_vdev_obj->is_delete_all_pasn_peer_in_progress = false;
+error:
+	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
+
+	if (request)
+		osif_request_put(request);
+
+	return status;
+}
+
 QDF_STATUS ucfg_nan_discovery_req(void *in_req, uint32_t req_type)
 {
 	struct wlan_objmgr_psoc *psoc;
@@ -912,6 +1024,7 @@ post_msg:
 		}
 		if (req_type == NAN_DISABLE_REQ) {
 			psoc_priv->is_explicit_disable = false;
+			ucfg_nan_pasn_peer_delete_all(psoc);
 			nan_vdev_delete(psoc);
 		}
 		osif_request_put(request);
@@ -1406,124 +1519,6 @@ ucfg_nan_pasn_peer_delete_iterate(struct wlan_objmgr_psoc *psoc)
 ref_rel:
 	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
 	return first_status;
-}
-
-#define NAN_PASN_PEER_DELETE_ALL_TIMEOUT_MS 4000
-/**
- * ucfg_nan_pasn_peer_delete_all() - This API post NAN peer delete all
- * message to the scheduler and wait for NAN peer delete response.
- * @psoc: pointer to PSOC object
- *
- * Return: status of operation
- */
-static QDF_STATUS ucfg_nan_pasn_peer_delete_all(struct wlan_objmgr_psoc *psoc)
-{
-	struct wlan_objmgr_vdev *vdev;
-	uint8_t vdev_id;
-	QDF_STATUS status = QDF_STATUS_SUCCESS;
-	struct scheduler_msg msg = {0};
-	struct nan_pasn_peer_req *req;
-	struct nan_vdev_priv_obj *nan_vdev_obj;
-	int err;
-	struct osif_request *request = NULL;
-	struct nan_psoc_priv_obj *psoc_priv;
-	static const struct osif_request_params params = {
-		.priv_size = 0,
-		.timeout_ms = NAN_PASN_PEER_DELETE_ALL_TIMEOUT_MS,
-	};
-
-	if (!wlan_psoc_nif_fw_ext2_cap_get(psoc,
-					   WLAN_VDEV_DELETE_ALL_PEER_SUPPORT_BITMAP)) {
-		nan_debug("delete all peer bitmap not support from fw");
-		return ucfg_nan_pasn_peer_delete_iterate(psoc);
-	}
-
-	if (!nan_is_pairing_allowed(psoc)) {
-		nan_debug("NAN pairing is not allowed");
-		return QDF_STATUS_SUCCESS;
-	}
-
-	vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(psoc, QDF_NAN_DISC_MODE,
-							WLAN_NAN_ID);
-	if (!vdev) {
-		mlme_err("Vdev is not found");
-		return QDF_STATUS_E_NULL_VALUE;
-	}
-
-	vdev_id = wlan_vdev_get_id(vdev);
-
-	nan_vdev_obj = nan_get_vdev_priv_obj(vdev);
-	if (!nan_vdev_obj) {
-		nan_err("NAN vdev priv obj is null");
-		status = QDF_STATUS_E_NULL_VALUE;
-		goto error;
-	}
-
-	if (!nan_vdev_obj->num_pasn_peers ||
-	    nan_vdev_obj->is_delete_all_pasn_peer_in_progress) {
-		nan_debug("num pasn peer %d peer_deletion %d",
-			  nan_vdev_obj->num_pasn_peers,
-			  nan_vdev_obj->is_delete_all_pasn_peer_in_progress);
-		goto ref_rel;
-	}
-
-	nan_vdev_obj->is_delete_all_pasn_peer_in_progress = true;
-
-	request = osif_request_alloc(&params);
-	if (!request) {
-		nan_err("Request allocation failure");
-		status = QDF_STATUS_E_NOMEM;
-		goto ref_rel;
-	}
-
-	psoc_priv = nan_get_psoc_priv_obj(psoc);
-	if (!psoc_priv) {
-		nan_err("psoc_nan_obj is null");
-		status = QDF_STATUS_E_INVAL;
-		goto ref_rel;
-	}
-
-	psoc_priv->nan_delete_all_peer_ctx = osif_request_cookie(request);
-
-	req = qdf_mem_malloc(sizeof(*req));
-	if (!req) {
-		status = QDF_STATUS_E_NOMEM;
-		goto ref_rel;
-	}
-
-	req->vdev_id = vdev_id;
-	req->psoc = psoc;
-
-	msg.type = NAN_PASN_PEER_DELETE_ALL_REQ;
-	msg.bodyptr = req;
-	msg.callback = nan_pasn_scheduled_handler;
-	msg.flush_callback = nan_pasn_flush_callback;
-
-	status = scheduler_post_message(QDF_MODULE_ID_NAN,
-					QDF_MODULE_ID_NAN,
-					QDF_MODULE_ID_OS_IF, &msg);
-	if (QDF_IS_STATUS_ERROR(status)) {
-		nan_err("failed to post msg to NAN component, status: %d",
-			status);
-		nan_pasn_flush_callback(&msg);
-		goto ref_rel;
-	}
-
-	err = osif_request_wait_for_response(request);
-	if (err) {
-		nan_err("NAN Delete all peer timed out waiting for confirmation");
-		status = QDF_STATUS_E_TIMEOUT;
-	}
-
-ref_rel:
-	nan_vdev_obj->is_delete_all_pasn_peer_in_progress = false;
-error:
-	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
-
-	if (request)
-		osif_request_put(request);
-
-	return status;
 }
 
 QDF_STATUS ucfg_disable_nan_discovery(struct wlan_objmgr_psoc *psoc,

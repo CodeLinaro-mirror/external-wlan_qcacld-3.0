@@ -103,6 +103,8 @@ typedef QDF_STATUS (*mcc_quota_event_callback)(struct wlan_objmgr_psoc *psoc,
 					       struct wlan_objmgr_vdev *vdev,
 					       struct mcc_quota_info *mcc_quota);
 
+typedef void (*p2p_mgmt_tx_expiry_callback)(struct wlan_objmgr_psoc *psoc, uint32_t vdev_id, int32_t cookie, qdf_freq_t chan_freq);
+
 /**
  * struct p2p_start_param - p2p soc start parameters. Below callbacks
  *                          will be registered by the HDD
@@ -133,6 +135,7 @@ struct p2p_start_param {
 	p2p_lo_event_callback lo_event_cb;
 	void *lo_event_cb_data;
 #endif
+	p2p_mgmt_tx_expiry_callback tx_expiry_cb;
 };
 
 /**

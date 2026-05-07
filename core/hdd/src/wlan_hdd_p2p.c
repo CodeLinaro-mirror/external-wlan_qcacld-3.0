@@ -1531,6 +1531,9 @@ wlan_cfg80211_rx_mgmt_ext(struct wireless_dev *wdev,
 }
 #endif
 
+#define NAN_MC_ADDR_MATCH      "\x51\x6F\x9A\x01"
+#define NAN_MC_ADDR_MATCH_SIZE 4
+
 /**
  * hdd_compare_nan_address() - compare the cached NAN MAC address with
  * destination address from the frame
@@ -1552,6 +1555,11 @@ static bool hdd_compare_nan_address(struct hdd_context *hdd_ctx,
 
 	if (!qdf_mem_cmp(dest_addr, nan_addr->bytes, QDF_MAC_ADDR_SIZE))
 		return true;
+
+	if (!qdf_mem_cmp(dest_addr, NAN_MC_ADDR_MATCH, NAN_MC_ADDR_MATCH_SIZE)) {
+		hdd_debug("NAN frame");
+		return true;
+	}
 
 	return false;
 }
@@ -1609,8 +1617,10 @@ hdd_find_adapter_for_nan_oui_frames(struct hdd_context *hdd_ctx,
 						sizeof(struct wlan_frame_hdr));
 	vendor_specific =
 			(tpSirMacVendorSpecificPublicActionFrameHdr)action_hdr;
-	if (!is_nan_oui(vendor_specific->Oui))
+	if (!is_nan_oui(vendor_specific->Oui)) {
+		hdd_debug("not oui frame");
 		return NULL;
+	}
 
 	/* check if it is P2P MC address */
 	if (!qdf_mem_cmp(dest_addr, P2P_MC_ADDR, P2P_MC_ADDR_SIZE)) {
@@ -1623,8 +1633,10 @@ hdd_find_adapter_for_nan_oui_frames(struct hdd_context *hdd_ctx,
 		return adapter;
 	} else if (hdd_compare_nan_address(hdd_ctx, dest_addr)) {
 		adapter = hdd_get_adapter(hdd_ctx, QDF_NAN_DISC_MODE);
-		if (!adapter)
+		if (!adapter) {
+			hdd_debug("adapter is null");
 			return NULL;
+		}
 
 		hdd_debug("USD adapter found for dest_addr:" QDF_MAC_ADDR_FMT,
 			  QDF_MAC_ADDR_REF(dest_addr));

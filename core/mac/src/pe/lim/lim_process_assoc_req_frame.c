@@ -2491,8 +2491,8 @@ static bool lim_is_pmkid_found_for_peer(struct mac_context *mac_ctx,
 	if (!found &&
 	    !cm_lookup_pmkid_using_bssid(mac_ctx->psoc, session->vdev_id,
 					 pmkid_cache)) {
-		qdf_mem_free(pmkid_cache);
-		return false;
+               qdf_mem_free(pmkid_cache);
+               return false;
 	}
 
 	session_pmkid = pmkid_cache->pmkid;

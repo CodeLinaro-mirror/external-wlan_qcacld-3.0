@@ -290,6 +290,44 @@ fail:
 	wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
 }
 
+static void wlan_p2p_tx_expiry_callback(struct wlan_objmgr_psoc *psoc, uint32_t vdev_id, int32_t cookie, qdf_freq_t chan_freq)
+{
+
+	struct wlan_objmgr_vdev *vdev = NULL;
+	struct vdev_osif_priv *osif_priv;
+	struct wireless_dev *wdev;
+	struct ieee80211_channel chan;
+
+	hdd_debug("__DEBUG__");
+
+	vdev = wlan_objmgr_get_vdev_by_id_from_psoc(psoc,
+						    vdev_id,
+						    WLAN_P2P_ID);
+	if (!vdev) {
+		osif_err("vdev is null");
+		return;
+	}
+
+	osif_priv = wlan_vdev_get_ospriv(vdev);
+	if (!osif_priv) {
+		osif_err("osif_priv is null");
+		goto fail;
+	}
+
+	wdev = osif_priv->wdev;
+	if (!wdev) {
+		osif_err("wireless dev is null");
+		goto fail;
+	}
+
+	chan.center_freq = chan_freq;
+
+	cfg80211_tx_mgmt_expired(wdev, cookie, &chan, GFP_KERNEL);
+
+fail:
+	wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+}
+
 #ifdef FEATURE_P2P_LISTEN_OFFLOAD
 /**
  * wlan_p2p_lo_event_callback() - Callback for listen offload event
@@ -481,6 +519,7 @@ QDF_STATUS p2p_psoc_enable(struct wlan_objmgr_psoc *psoc)
 	start_param.event_cb_data = psoc;
 	start_param.tx_cnf_cb = wlan_p2p_action_tx_cnf_callback;
 	start_param.tx_cnf_cb_data = psoc;
+	start_param.tx_expiry_cb = wlan_p2p_tx_expiry_callback;
 	wlan_p2p_init_lo_event(&start_param, psoc);
 
 	return ucfg_p2p_psoc_start(psoc, &start_param);

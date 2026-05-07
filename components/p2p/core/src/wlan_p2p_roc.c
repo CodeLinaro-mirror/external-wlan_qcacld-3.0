@@ -611,12 +611,20 @@ static QDF_STATUS p2p_process_scan_complete_evt(
 	qdf_list_node_t *next_node;
 	uint32_t size;
 	struct p2p_soc_priv_obj *p2p_soc_obj = roc_ctx->p2p_soc_obj;
+	struct p2p_start_param *start_param;
 
 	p2p_debug("vdev_id:%d scan_id:%d", roc_ctx->vdev_id, roc_ctx->scan_id);
 
 	/* allow runtime suspend */
 	qdf_runtime_pm_allow_suspend(&p2p_soc_obj->roc_runtime_lock);
 
+	start_param = p2p_soc_obj->start_param;
+	if (!(start_param->tx_expiry_cb)) {
+		p2p_err("no tx confirm callback");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	start_param->tx_expiry_cb(p2p_soc_obj->soc, roc_ctx->vdev_id, roc_ctx->id, roc_ctx->chan_freq);
 
 	status = qdf_mc_timer_stop_sync(&roc_ctx->roc_timer);
 	if (QDF_IS_STATUS_ERROR(status))

@@ -3274,8 +3274,10 @@ policy_mgr_get_third_connection_pcl_table_index_sta_nan(
 			pm_conc_connection_list[0].freq,
 			pm_conc_connection_list[1].freq)) {
 		/* Policy mgr only considers NAN Disc ch in 2.4 GHz */
-		if (POLICY_MGR_ONE_ONE == pm_conc_connection_list[0].chain_mask)
+		if (POLICY_MGR_ONE_ONE == pm_conc_connection_list[0].chain_mask) {
+			policy_mgr_debug("sheenam chain mask is 1x1");
 			index = PM_STA_NAN_DISC_MCC_24_1x1;
+		}
 		else
 			index = PM_STA_NAN_DISC_MCC_24_2x2;
 	/* DBS */
