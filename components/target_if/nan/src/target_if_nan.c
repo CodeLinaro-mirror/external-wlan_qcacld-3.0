@@ -1341,6 +1341,8 @@ static int target_if_nan_peer_params_cnf_handler(ol_scn_t scn,
 	if (!rsp)
 		return -ENOMEM;
 
+	target_if_err("__DEBUG__");
+
 	status = wmi_extract_nan_peer_params_cnf(wmi_handle, data, rsp);
 	if (QDF_IS_STATUS_ERROR(status)) {
 		target_if_err("parsing of event failed, %d", status);
@@ -1496,6 +1498,8 @@ target_if_nan_change_conf_req(struct nan_change_conf_req *nan_req)
 		target_if_err("wmi_handle is null.");
 		return QDF_STATUS_E_NULL_VALUE;
 	}
+
+	target_if_err("__DEBUG__");
 
 	if (ucfg_nan_is_fw_support_standard_mode(psoc))
 		return wmi_unified_nan_change_conf_req(wmi_handle, nan_req);

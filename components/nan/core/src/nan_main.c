@@ -950,8 +950,8 @@ static QDF_STATUS nan_handle_peer_schedule_req(
 	struct wlan_nan_tx_ops *tx_ops;
 	QDF_STATUS status;
 	struct nan_vdev_priv_obj *vdev_nan_obj;
-	uint8_t i;
-	struct wlan_objmgr_vdev *vdev;
+//	uint8_t i;
+//	struct wlan_objmgr_vdev *vdev;
 
 	if (!req) {
 		nan_err("Invalid parameters: req is NULL");
@@ -981,6 +981,7 @@ static QDF_STATUS nan_handle_peer_schedule_req(
 	nan_debug("Processing peer schedule request for vdev_id: %d",
 		  req->vdev_id);
 
+#if 0
 	vdev = wlan_objmgr_get_vdev_by_id_from_psoc(req->psoc, req->vdev_id, WLAN_NAN_ID);
 	if (!vdev) {
 		nan_err("vdev is null");
@@ -1006,12 +1007,12 @@ static QDF_STATUS nan_handle_peer_schedule_req(
 		vdev_nan_obj->ndp_channel_info[i].nss = req->nan_channels[i].rx_nss;
 		vdev_nan_obj->ndp_channel_info[i].mac_id = 0;
 	}
+#endif
 
 	status = tx_ops->nan_datapath_req_tx(req, NAN_PEER_SCHEDULE_REQ);
 	if (QDF_IS_STATUS_ERROR(status))
 		nan_err("Failed to send peer schedule req to FW, status: %d",
 			status);
-
 cleanup:
 	/*
 	 * For variable length array (init_ulw), we allocated one block.
@@ -2390,6 +2391,9 @@ static QDF_STATUS nan_handle_peer_params_rsp(struct nan_peer_params_rsp *rsp)
 		return QDF_STATUS_E_NULL_VALUE;
 	}
 
+	nan_debug("Processing peer params response for vdev_id: %d, status: %d",
+		  rsp->vdev_id, rsp->status);
+
 	/* Get vdev from psoc using vdev_id */
 	vdev = wlan_objmgr_get_vdev_by_id_from_psoc(psoc, rsp->vdev_id,
 						    WLAN_NAN_ID);
@@ -2398,9 +2402,7 @@ static QDF_STATUS nan_handle_peer_params_rsp(struct nan_peer_params_rsp *rsp)
 		return QDF_STATUS_E_NULL_VALUE;
 	}
 
-	nan_debug("Processing peer params response for vdev_id: %d, status: %d",
-		  rsp->vdev_id, rsp->status);
-
+#if 0
 	opmode = wlan_vdev_mlme_get_opmode(vdev);
 
 	if (opmode == QDF_NDI_MODE) {
@@ -2449,13 +2451,14 @@ static QDF_STATUS nan_handle_peer_params_rsp(struct nan_peer_params_rsp *rsp)
 				nan_conc_callback();
 		}
 	}
+#endif
 
 	/* Notify OS IF layer about response */
 	psoc_nan_obj->cb_obj.os_if_ndp_event_handler(psoc, vdev,
 						     NAN_PEER_PARAMS_RSP,
 						     rsp);
 
-end:
+//end:
 	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
 	return status;
 }
@@ -2914,6 +2917,8 @@ static QDF_STATUS nan_discovery_change_conf_req(
 		nan_err("NAN Discovery tx op is NULL");
 		return QDF_STATUS_E_NULL_VALUE;
 	}
+
+	nan_err("__DEBUG__");
 
 	return tx_ops->nan_discovery_req_tx(req, NAN_CHANGE_CONF_REQ);
 }

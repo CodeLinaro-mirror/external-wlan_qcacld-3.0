@@ -2728,7 +2728,7 @@ static void os_if_nan_peer_schedule_rsp_handler(struct wlan_objmgr_vdev *vdev,
  * Return: none
  */
 static void os_if_nan_peer_params_rsp_handler(struct wlan_objmgr_vdev *vdev,
-						struct nan_peer_sched_rsp *rsp)
+						struct nan_peer_params_rsp *rsp)
 {
 	struct nan_psoc_priv_obj *psoc_priv;
 	struct osif_request *request;
@@ -2739,14 +2739,8 @@ static void os_if_nan_peer_params_rsp_handler(struct wlan_objmgr_vdev *vdev,
 		return;
 	}
 
-	osif_debug("NAN peer schedule response: status=%u",
+	osif_debug("NAN peer params response: status=%u",
 		   rsp->status);
-
-	if (rsp->status == NAN_DATAPATH_RSP_STATUS_SUCCESS)
-		osif_debug("NAN peer schedule configured successfully");
-	else
-		osif_err("NAN peer schedule configuration failed, status: %u",
-			 rsp->status);
 
 	psoc = wlan_vdev_get_psoc(vdev);
 	if (!psoc) {
@@ -3373,8 +3367,16 @@ static void os_if_nan_copy_cfg80211_to_internal(struct nan_conf *internal_cfg,
 	internal_cfg->bands = kernel_cfg->bands;
 
 	if (kernel_cfg->cluster_id) {
+		uint8_t i;
+
 		qdf_mem_copy(internal_cfg->cluster_id, kernel_cfg->cluster_id,
 			     NAN_CLUSTER_ID_LEN);
+
+		for (i = 0; i < NAN_CLUSTER_ID_LEN; i++) {
+			osif_debug("__DEBUG__: kernel_cfg->cluster_id[%d] : %d", i, kernel_cfg->cluster_id[i]);
+			osif_debug("__DEBUG__: internal_cfg->cluster_id[%d] : %d", i, internal_cfg->cluster_id[i]);
+		}
+
 		internal_cfg->cluster_id_len = NAN_CLUSTER_ID_LEN;
 	} else {
 		internal_cfg->cluster_id_len = 0;
@@ -3525,8 +3527,12 @@ int os_if_nan_change_conf(struct wlan_objmgr_psoc *psoc,
 	/* Copy from kernel cfg80211_nan_conf to internal nan_conf */
 	os_if_nan_copy_cfg80211_to_internal(&nan_req->nan_conf, conf);
 
-	if (conf->extra_nan_attrs) {
+	if (conf->extra_nan_attrs && conf->extra_nan_attrs_len) {
 		nan_req->extra_nan_attrs_len = conf->extra_nan_attrs_len;
+		nan_req->extra_nan_attrs = qdf_mem_malloc(nan_req->extra_nan_attrs_len * sizeof(uint8_t));
+		if (!nan_req->extra_nan_attrs)
+			return -ENOMEM;
+
 		qdf_mem_copy(nan_req->extra_nan_attrs, conf->extra_nan_attrs, nan_req->extra_nan_attrs_len);
 	}
 
@@ -3535,6 +3541,9 @@ int os_if_nan_change_conf(struct wlan_objmgr_psoc *psoc,
 		osif_debug("Successfully sent NAN change conf request");
 	else
 		osif_err("Unable to send NAN change conf request");
+
+	if (nan_req->extra_nan_attrs)
+		qdf_mem_free(nan_req->extra_nan_attrs);
 
 	qdf_mem_free(nan_req);
 	return qdf_status_to_os_return(status);
