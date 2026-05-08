@@ -2146,6 +2146,8 @@ static void os_if_new_peer_ind_handler(struct wlan_objmgr_vdev *vdev,
 	struct wlan_objmgr_psoc *psoc = wlan_vdev_get_psoc(vdev);
 	uint32_t active_peers = ucfg_nan_get_active_peers(vdev);
 	struct nan_callbacks cb_obj;
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request;
 
 	if (!peer_ind) {
 		osif_err("Invalid new NDP peer params");
@@ -2174,6 +2176,27 @@ static void os_if_new_peer_ind_handler(struct wlan_objmgr_vdev *vdev,
 	ucfg_nan_set_active_peers(vdev, active_peers);
 	ucfg_nan_cache_ndp_peer_mac_addr(psoc, &peer_ind->peer_mac_addr);
 	osif_debug("num_peers: %d", active_peers);
+
+	psoc = wlan_vdev_get_psoc(vdev);
+	if (!psoc) {
+		osif_err("psoc is NULL");
+		return;
+	}
+
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_priv is NULL");
+		return;
+	}
+
+	request = osif_request_get(psoc_priv->ndp_peer_create_ctx);
+	if (!request) {
+		osif_debug("Obsolete request");
+		return;
+	}
+
+	osif_request_complete(request);
+	osif_request_put(request);
 }
 
 /**
@@ -4355,6 +4378,13 @@ int os_if_nan_ndi_peer_create(uint8_t vdev_id,
 			       struct qdf_mac_addr *peer_mac)
 {
 	QDF_STATUS status;
+	static const struct osif_request_params req_params = {
+		.priv_size = 0,
+		.timeout_ms = NAN_LOCAL_SCHEDULE_TIMEOUT_MS,
+	};
+	struct nan_psoc_priv_obj *psoc_priv;
+	struct osif_request *request = NULL;
+	int ret;
 
 	if (!psoc) {
 		osif_err("psoc is NULL");
@@ -4375,8 +4405,34 @@ int os_if_nan_ndi_peer_create(uint8_t vdev_id,
 		return qdf_status_to_os_return(status);
 	}
 
+	psoc_priv = nan_get_psoc_priv_obj(psoc);
+	if (!psoc_priv) {
+		osif_err("psoc_nan_obj is null");
+		return -EINVAL;
+	}
+
+	/* Allocate request for waiting on response */
+	request = osif_request_alloc(&req_params);
+	if (!request) {
+		osif_err("Request allocation failure");
+		return -ENOMEM;
+	}
+
+	psoc_priv->ndp_peer_create_ctx = osif_request_cookie(request);
+
+	/* Wait for response */
+	ret = osif_request_wait_for_response(request);
+	if (ret) {
+		osif_err("NAN peer params request timed out: %d", ret);
+		goto end;
+	}
+
 	osif_debug("NDI peer created successfully");
-	return 0;
+	ret = 0;
+end:
+	osif_request_put(request);
+	psoc_priv->ndp_peer_create_ctx = NULL;
+	return ret;
 }
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 

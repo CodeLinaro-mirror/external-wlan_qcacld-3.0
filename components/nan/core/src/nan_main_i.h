@@ -187,6 +187,7 @@ struct nan_psoc_priv_obj {
 	struct qdf_mac_addr ndp_peer_mac_addr[MAX_NDP_PEERS];
 	uint8_t num_ndp_peers;
 	uint32_t warmup_timer_value;
+	void *ndp_peer_create_ctx;
 };
 
 /**
