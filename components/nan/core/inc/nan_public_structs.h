@@ -166,8 +166,6 @@ struct nan_change_conf_req {
 	uint8_t vdev_id;
 	struct nan_conf nan_conf;
 	uint32_t param_bit_map;
-	const uint8_t *extra_nan_attrs;
-	uint8_t extra_nan_attrs_len;
 };
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
 

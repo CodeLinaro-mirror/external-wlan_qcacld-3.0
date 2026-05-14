@@ -3550,14 +3550,7 @@ int os_if_nan_change_conf(struct wlan_objmgr_psoc *psoc,
 	/* Copy from kernel cfg80211_nan_conf to internal nan_conf */
 	os_if_nan_copy_cfg80211_to_internal(&nan_req->nan_conf, conf);
 
-	if (conf->extra_nan_attrs && conf->extra_nan_attrs_len) {
-		nan_req->extra_nan_attrs_len = conf->extra_nan_attrs_len;
-		nan_req->extra_nan_attrs = qdf_mem_malloc(nan_req->extra_nan_attrs_len * sizeof(uint8_t));
-		if (!nan_req->extra_nan_attrs)
-			return -ENOMEM;
-
-		qdf_mem_copy(nan_req->extra_nan_attrs, conf->extra_nan_attrs, nan_req->extra_nan_attrs_len);
-	}
+	osif_err("__DEBUG__: conf->extra_nan_attrs_len %d", conf->extra_nan_attrs_len);
 
 	status = ucfg_nan_discovery_req(nan_req, NAN_CHANGE_CONF_REQ);
 	if (QDF_IS_STATUS_SUCCESS(status))
@@ -3565,8 +3558,6 @@ int os_if_nan_change_conf(struct wlan_objmgr_psoc *psoc,
 	else
 		osif_err("Unable to send NAN change conf request");
 
-	if (nan_req->extra_nan_attrs)
-		qdf_mem_free(nan_req->extra_nan_attrs);
 
 	qdf_mem_free(nan_req);
 	return qdf_status_to_os_return(status);
