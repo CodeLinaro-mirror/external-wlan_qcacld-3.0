@@ -4034,7 +4034,7 @@ int os_if_nan_process_local_schedule(uint8_t vdev_id,
 		qdf_mem_copy(ucfg_params.ch[i].channel_entry, cfg_chan[i].channel_entry, 6);
 		ucfg_params.ch[i].channel_entry_len = 6;
 		ucfg_params.ch[i].center_freq1 = cfg_chan[i].chandef.center_freq1;
-		ucfg_params.ch[i].center_freq1 = cfg_chan[i].chandef.center_freq2;
+		ucfg_params.ch[i].center_freq2 = cfg_chan[i].chandef.center_freq2;
 
 		osif_debug("i%d, freq%d, bw%d, rx_nss%d, center_freq1%d, center_freq2%d",
 			   i, cfg_chan[i].chandef.chan->center_freq,
