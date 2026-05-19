@@ -91,6 +91,7 @@
 #include "wlan_mlo_link_force.h"
 #include <target_if_spatial_reuse.h>
 #include "wlan_nan_api_i.h"
+#include "nan_ucfg_api.h"
 
 #if defined(WLAN_FEATURE_11BE_MLO)
 #include <wmi_unified_11be_api.h>
@@ -4180,6 +4181,21 @@ wma_check_and_process_rmf_frame(tp_wma_handle wma_handle,
 	if ((iface->type != WMI_VDEV_TYPE_NDI &&
 	     iface->type != WMI_VDEV_TYPE_NAN) && !iface->rmfEnabled)
 		return 0;
+
+	/*
+	 * For NAN vdev operating in standard mode, broadcast/multicast
+	 * management frames are not BIP-protected. Skip RMF processing
+	 * for unencrypted BC/MC frames to allow them to be passed up to
+	 * the upper layers without failing BIP cipher validation.
+	 */
+	if (iface->type == WMI_VDEV_TYPE_NAN &&
+	    ucfg_nan_is_fw_support_standard_mode(wma_handle->psoc) &&
+	    (qdf_is_macaddr_group((struct qdf_mac_addr *)(hdr->i_addr1)) ||
+	     qdf_is_macaddr_broadcast((struct qdf_mac_addr *)(hdr->i_addr1))) &&
+	    !(hdr->i_fc[1] & IEEE80211_FC1_WEP)) {
+		wma_debug("NAN std mode: skip RMF for unencrypted BC/MC mgmt frame");
+		return 0;
+	}
 
 	if (qdf_is_macaddr_group((struct qdf_mac_addr *)(hdr->i_addr1)) ||
 	    qdf_is_macaddr_broadcast((struct qdf_mac_addr *)(hdr->i_addr1)) ||
