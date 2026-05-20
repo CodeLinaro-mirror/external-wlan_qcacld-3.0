@@ -3510,6 +3510,11 @@ QDF_STATUS p2p_process_rx_mgmt(
 		return QDF_STATUS_E_INVAL;
 	}
 
+	if (!rx_mgmt) {
+		p2p_err("Invalid rx mgmt frame");
+		return QDF_STATUS_E_INVAL;
+	}
+
 	p2p_debug("soc:%pK, frame_len:%d, rx_freq:%d, vdev_id:%d, frm_type:%d, rx_rssi:%d, buf:%pK",
 		  p2p_soc_obj->soc, rx_mgmt->frame_len,
 		  rx_mgmt->rx_freq, rx_mgmt->vdev_id, rx_mgmt->frm_type,
