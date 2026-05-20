@@ -3918,32 +3918,42 @@ static uint32_t os_if_nan_extract_peer_caps(struct station_parameters *params,
 	eht_capa = (const uint8_t *)params->link_sta_params.eht_capa;
 	eht_capa_len = params->link_sta_params.eht_capa_len;
 
-	/*
-	 * HE / EHT capabilities are passed by cfg80211 as full IEs
-	 * (EID + LEN + EXT_ID + payload). For NAN peer params we
-	 * forward the same IE blob, preserving the element headers.
-	 */
-	if (he_capa && he_capa_len >= 2) {
-		if (len + he_capa_len <= max_len) {
-			qdf_mem_copy(buf, he_capa, he_capa_len);
-			buf += he_capa_len;
-			len += he_capa_len;
-		}
-		osif_err("HE");
-		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
-				   params->link_sta_params.he_capa, he_capa_len);
-	}
+        /*
+         * HE / EHT capabilities are passed by cfg80211 as element body
+         * payload only (no EID or LEN prefix). Construct the full extended
+         * IE (EID=255 + LEN + EXT_ID + payload) before appending to the
+         * peer capability buffer, consistent with HT/VHT handling above.
+         */
+        if (he_capa && he_capa_len >= sizeof(struct ieee80211_he_cap_elem)) {
+                /* Extended IE: EID(1) + LEN(1) + EXT_ID(1) + payload */
+                if (len + 2 + 1 + he_capa_len <= max_len) {
+                        *buf++ = WLAN_EID_EXTENSION;
+                        *buf++ = (uint8_t)(1 + he_capa_len);
+                        *buf++ = WLAN_EID_EXT_HE_CAPABILITY;
+                        qdf_mem_copy(buf, he_capa, he_capa_len);
+                        buf += he_capa_len;
+                        len += 2 + 1 + he_capa_len;
+                }
+                osif_err("HE");
+                QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+                                   params->link_sta_params.he_capa, he_capa_len);
+        }
 
-	if (eht_capa && eht_capa_len >= 2) {
-		if (len + eht_capa_len <= max_len) {
-			qdf_mem_copy(buf, eht_capa, eht_capa_len);
-			buf += eht_capa_len;
-			len += eht_capa_len;
-		}
-		osif_err("EHT");
-		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
-				   params->link_sta_params.eht_capa, eht_capa_len);
-	}
+        if (eht_capa &&
+            eht_capa_len >= sizeof(struct ieee80211_eht_cap_elem_fixed)) {
+                /* Extended IE: EID(1) + LEN(1) + EXT_ID(1) + payload */
+                if (len + 2 + 1 + eht_capa_len <= max_len) {
+                        *buf++ = WLAN_EID_EXTENSION;
+                        *buf++ = (uint8_t)(1 + eht_capa_len);
+                        *buf++ = WLAN_EID_EXT_EHT_CAPABILITY;
+                        qdf_mem_copy(buf, eht_capa, eht_capa_len);
+                        buf += eht_capa_len;
+                        len += 2 + 1 + eht_capa_len;
+                }
+                osif_err("EHT");
+                QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+                                   params->link_sta_params.eht_capa, eht_capa_len);
+        }
 
 	return len;
 }
