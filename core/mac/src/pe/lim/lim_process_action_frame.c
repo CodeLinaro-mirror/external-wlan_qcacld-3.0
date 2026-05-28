@@ -2598,6 +2598,19 @@ void lim_process_action_frame_no_session(struct mac_context *mac, uint8_t *pBd)
 				pe_debug("Drop P2P public action frame as already handled in p2p module");
 				return;
 			}
+
+			/*
+			 * Drop NAN SDF frames (OUI 50:6f:9a:13) as they are
+			 * already indicated to userspace by the P2P/MGMT_TXRX
+			 * component via wlan_p2p_rx_callback(). Allowing them
+			 * through here causes cfg80211_rx_mgmt() to be called
+			 * twice for the same frame, resulting in duplicate
+			 * NAN bootstrap requests in wpa_supplicant.
+			 */
+			if (is_nan_oui(vendor_specific->Oui)) {
+				pe_debug("Drop NAN SDF public action frame as already handled in p2p module");
+				return;
+			}
 		}
 
 		vdev_id = wlan_nan_get_vdev_id_from_bssid(mac->pdev,
