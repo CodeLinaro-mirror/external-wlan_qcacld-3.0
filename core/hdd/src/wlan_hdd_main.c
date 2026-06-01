@@ -13318,6 +13318,13 @@ void hdd_wlan_exit(struct hdd_context *hdd_ctx)
 	 * check the wiphy status before un-registering again
 	 */
 	if (wiphy && wiphy->registered) {
+		/*
+		 * Shutdown all interfaces (including NAN) before unregistering
+		 * the wiphy. This ensures cfg80211_stop_nan() is called for
+		 * NAN interfaces, which properly decrements rdev->opencount
+		 * and prevents "opencount != 0" warnings during unload.
+		 */
+		cfg80211_shutdown_all_interfaces(wiphy);
 		wiphy_unregister(wiphy);
 		wlan_hdd_cfg80211_deinit(wiphy);
 		hdd_lpass_notify_stop(hdd_ctx);
