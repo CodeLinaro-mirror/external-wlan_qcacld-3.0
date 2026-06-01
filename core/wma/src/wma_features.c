@@ -6727,6 +6727,47 @@ void wma_update_set_key(uint8_t session_id, bool pairwise,
 	wma_send_set_key_rsp(session_id, peer_mac, pairwise, key_index);
 }
 
+QDF_STATUS wma_ndi_del_key(uint8_t vdev_id, const uint8_t *peer_mac,
+			   uint8_t key_index, bool pairwise)
+{
+	tp_wma_handle wma = cds_get_context(QDF_MODULE_ID_WMA);
+	struct set_key_params params = {0};
+	wmi_unified_t wmi_handle;
+	QDF_STATUS status;
+
+	if (!wma)
+		return QDF_STATUS_E_FAILURE;
+
+	if (!wma_is_vdev_valid(vdev_id)) {
+		wma_err("NDI del key: invalid vdev %d", vdev_id);
+		return QDF_STATUS_E_INVAL;
+	}
+
+	wmi_handle = wma->wmi_handle;
+	if (wmi_validate_handle(wmi_handle))
+		return QDF_STATUS_E_INVAL;
+
+	params.vdev_id   = vdev_id;
+	params.key_idx   = key_index;
+	params.key_cipher = WMI_CIPHER_NONE;
+	params.key_flags  = pairwise ? PAIRWISE_USAGE : GROUP_USAGE;
+	if (peer_mac)
+		qdf_mem_copy(params.peer_mac, peer_mac, QDF_MAC_ADDR_SIZE);
+
+	wma_debug("NDI del key: vdev %d idx %d pairwise %d peer "
+		  QDF_MAC_ADDR_FMT, vdev_id, key_index, pairwise,
+		  QDF_MAC_ADDR_REF(peer_mac));
+
+	status = wmi_unified_setup_install_key_cmd(wmi_handle, &params);
+	qdf_mem_zero(&params, sizeof(params));
+
+	if (QDF_IS_STATUS_ERROR(status))
+		wma_err("NDI del key: WMI cmd failed vdev %d idx %d",
+			vdev_id, key_index);
+
+	return status;
+}
+
 int wma_vdev_bss_color_collision_info_handler(void *handle,
 					      uint8_t *event,
 					      uint32_t len)

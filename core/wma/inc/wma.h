@@ -2527,6 +2527,21 @@ void wma_update_set_key(uint8_t session_id, bool pairwise,
 			uint8_t key_index, const uint8_t *peer_mac,
 			enum wlan_crypto_cipher_type cipher_type);
 
+/**
+ * wma_ndi_del_key() - Send key deletion command to firmware for NDI interface
+ * @vdev_id: NDI vdev identifier
+ * @peer_mac: MAC address of the NDI peer
+ * @key_index: Key index to delete
+ * @pairwise: true for pairwise (unicast) key, false for group key
+ *
+ * Sends WMI_VDEV_INSTALL_KEY_CMDID with cipher_type=WMI_CIPHER_NONE (0)
+ * to notify firmware to remove the key for the NDI interface.
+ *
+ * Return: QDF_STATUS_SUCCESS on success, error code on failure.
+ */
+QDF_STATUS wma_ndi_del_key(uint8_t vdev_id, const uint8_t *peer_mac,
+			   uint8_t key_index, bool pairwise);
+
 #ifdef WLAN_FEATURE_MOTION_DETECTION
 /**
  * wma_motion_det_host_event_handler - motion detection event handler
