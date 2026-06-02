@@ -514,12 +514,16 @@ bool wlan_is_nan_allowed_on_freq(struct wlan_objmgr_pdev *pdev, uint32_t freq)
 						       QDF_NAN_DISC_MODE,
 						       &nan_allowed);
 	if (wlan_reg_is_dfs_for_freq(pdev, freq)) {
+		nan_debug("freq %d DFS allow %d", freq, enable_nan_on_dfs_channels);
 		if (enable_nan_on_dfs_channels &&
 		    wmi_service_enabled(wmi_handle,
 					wmi_service_ndp_dfs_channel_support)) {
+			nan_debug("__DEBUG__: DFS allowed for freq %d", freq);
 			return true;
-		} else
+		} else {
+			nan_debug("__DEBUG__: DFS not allowed for freq %d", freq);
 			return false;
+		}
 	} else if (wlan_reg_is_freq_indoor(pdev, freq)) {
 		if ((cfg_sta_indoor_ch_peer_scc & PM_INDOOR_STA_NAN_SCC)) {
 			for (i = 0; i < sta_count; i++) {
