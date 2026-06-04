@@ -3520,14 +3520,14 @@ QDF_STATUS p2p_process_rx_mgmt(
 	p2p_soc_obj = rx_mgmt_event->p2p_soc_obj;
 	rx_mgmt = rx_mgmt_event->rx_mgmt;
 
-	if (!p2p_soc_obj || !(p2p_soc_obj->start_param)) {
-		p2p_err("Invalid psoc object or start parameters");
-		qdf_mem_free(rx_mgmt);
+	if (!rx_mgmt) {
+		p2p_err("Invalid rx mgmt frame");
 		return QDF_STATUS_E_INVAL;
 	}
 
-	if (!rx_mgmt) {
-		p2p_err("Invalid rx mgmt frame");
+	if (!p2p_soc_obj || !(p2p_soc_obj->start_param) || !p2p_soc_obj->soc) {
+		p2p_err("Invalid psoc object or start parameters");
+		qdf_mem_free(rx_mgmt);
 		return QDF_STATUS_E_INVAL;
 	}
 
