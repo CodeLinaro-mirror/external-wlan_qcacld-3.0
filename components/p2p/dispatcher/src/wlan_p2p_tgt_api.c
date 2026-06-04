@@ -35,12 +35,8 @@
 #include "../../core/src/wlan_p2p_roc.h"
 #include "../../core/src/wlan_p2p_off_chan_tx.h"
 #include "target_if_p2p.h"
-#include "sir_mac_prot_def.h"
 #include "wlan_policy_mgr_public_struct.h"
 #include "wlan_policy_mgr_api.h"
-#include "nan_ucfg_api.h"
-#include "wlan_nan_api_i.h"
-#include "wlan_nan_api.h"
 
 #define IEEE80211_FC0_TYPE_MASK              0x0c
 #define P2P_NOISE_FLOOR_DBM_DEFAULT          (-96)
@@ -349,8 +345,6 @@ QDF_STATUS tgt_p2p_mgmt_frame_rx_cb(struct wlan_objmgr_psoc *psoc,
 	uint32_t vdev_id;
 	uint8_t *pdata;
 	QDF_STATUS status;
-	struct wlan_frame_hdr *wh;
-	 struct wlan_objmgr_pdev *pdev;
 
 	p2p_debug("psoc:%pK, peer:%pK, type:%d", psoc, peer, frm_type);
 
@@ -386,25 +380,6 @@ QDF_STATUS tgt_p2p_mgmt_frame_rx_cb(struct wlan_objmgr_psoc *psoc,
 					(uint8_t *)qdf_nbuf_data(buf),
 					mgmt_rx_params->buf_len)) {
 			vdev_id = p2p_psoc_priv_get_sta_vdev_id(psoc);
-		} else if (ucfg_nan_is_fw_support_standard_mode(psoc) &&
-			   wlan_nan_is_disc_active(psoc)) {
-			wh = (struct wlan_frame_hdr *)qdf_nbuf_data(buf);
-			pdev = wlan_objmgr_get_pdev_by_id(psoc, 0, WLAN_NAN_ID);
-			if (!pdev) {
-				p2p_err("pdev is NULL");
-				qdf_nbuf_free(buf);
-				return QDF_STATUS_E_FAILURE;
-			}
-			vdev_id = wlan_nan_get_vdev_id_from_bssid(pdev,
-								wh->i_addr3,
-								 WLAN_MGMT_RX_ID);
-			wlan_objmgr_pdev_release_ref(pdev, WLAN_NAN_ID);
-			if (vdev_id == WLAN_UMAC_VDEV_ID_MAX) {
-				p2p_err("NAN vdev_id not found");
-				qdf_nbuf_free(buf);
-				return QDF_STATUS_E_FAILURE;
-			}
-
 		} else {
 			p2p_debug("vdev id of current roc invalid");
 			qdf_nbuf_free(buf);
