@@ -621,9 +621,14 @@ static uint16_t p2p_get_next_seq_num(uint16_t *seq_num,
 	p2p_vdev_obj = wlan_objmgr_vdev_get_comp_private_obj(
 						vdev, WLAN_UMAC_COMP_P2P);
 	if (!p2p_vdev_obj) {
+		/*
+		 * NAN discovery vdevs don't have a p2p_vdev_priv_obj.
+		 * Skip random-seq logic and increment sequentially.
+		 */
+		new_seq_num = wlan_peer_mlme_get_next_seq_num(seq_num);
+		*seq_num = new_seq_num;
 		wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
-		p2p_debug("p2p vdev object is NULL");
-		return false;
+		return new_seq_num;
 	}
 
 	is_new_random_ta = qdf_mem_cmp(p2p_vdev_obj->prev_action_frame_addr2,
