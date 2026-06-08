@@ -101,6 +101,19 @@ QDF_STATUS ucfg_nan_set_active_peers(struct wlan_objmgr_vdev *vdev,
 uint32_t ucfg_nan_get_active_peers(struct wlan_objmgr_vdev *vdev);
 
 /**
+ * ucfg_nan_handle_ndi_peer_departed: clean up policy_mgr and primary
+ * connection state when the last NDP peer departs the NDI interface
+ * @vdev: NDI vdev from which the peer departed
+ * @peer_mac: MAC address of the departed peer
+ *
+ * Should be called from the Del STA path after confirming no active
+ * peers remain.  Mirrors the cleanup performed by nan_handle_end_ind()
+ * for the FW-initiated NDP_END_IND path.
+ */
+void ucfg_nan_handle_ndi_peer_departed(struct wlan_objmgr_vdev *vdev,
+				       const struct qdf_mac_addr *peer_mac);
+
+/**
  * ucfg_nan_set_peer_mc_list: API to derive peer multicast address and add it
  *                            to the list
  * @vdev: pointer to vdev object

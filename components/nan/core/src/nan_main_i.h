@@ -310,6 +310,18 @@ QDF_STATUS nan_discovery_event_handler(struct scheduler_msg *msg);
 QDF_STATUS nan_datapath_event_handler(struct scheduler_msg *msg);
 
 /*
+ * nan_handle_ndi_peer_departed: policy_mgr and primary connection cleanup
+ * on NDI STA deletion
+ * @vdev: vdev on which the peer departed
+ * @peer_mac: MAC address of the departing peer
+ *
+ * Mirrors the cleanup done by nan_handle_end_ind() when a STA deletion
+ * event (NDP_PEER_DEPARTED) is received on the NDI interface.
+ */
+void nan_handle_ndi_peer_departed(struct wlan_objmgr_vdev *vdev,
+				  const struct qdf_mac_addr *peer_mac);
+
+/*
  * nan_set_discovery_state: Attempts to set NAN Discovery state as the given one
  * @psoc: PSOC object
  * @new_state: Attempting to this NAN discovery state

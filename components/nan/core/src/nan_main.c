@@ -1544,6 +1544,49 @@ ndi_remove_and_update_primary_connection(struct wlan_objmgr_psoc *psoc,
 	return QDF_STATUS_SUCCESS;
 }
 
+/**
+ * nan_handle_ndi_peer_departed() - Handle policy_mgr cleanup on NDI STA deletion
+ * @vdev: vdev on which the STA was deleted
+ * @peer_mac: MAC address of the departing peer
+ *
+ * When a STA deletion event is received on the NDI interface (NDP_PEER_DEPARTED),
+ * this function mirrors the policy_mgr cleanup done in nan_handle_end_ind():
+ * - If the departing peer is the primary connection peer, update or remove the
+ *   policy_mgr entry and primary connection state accordingly.
+ * - The ndp_init_done guard prevents double-cleanup when nan_handle_end_ind()
+ *   has already run before the STA deletion completes.
+ */
+void nan_handle_ndi_peer_departed(struct wlan_objmgr_vdev *vdev,
+				  const struct qdf_mac_addr *peer_mac)
+{
+	struct wlan_objmgr_psoc *psoc;
+	struct nan_vdev_priv_obj *vdev_nan_obj;
+
+	if (!vdev || !peer_mac) {
+		nan_err("Invalid params: vdev or peer_mac is NULL");
+		return;
+	}
+
+	psoc = wlan_vdev_get_psoc(vdev);
+	if (!psoc) {
+		nan_err("psoc is NULL");
+		return;
+	}
+
+	vdev_nan_obj = nan_get_vdev_priv_obj(vdev);
+	if (!vdev_nan_obj) {
+		nan_err("vdev_nan_obj is NULL");
+		return;
+	}
+
+	/* ndp_init_done is false if nan_handle_end_ind() already cleaned up */
+	if (!vdev_nan_obj->ndp_init_done)
+		return;
+
+	if (qdf_is_macaddr_equal(&vdev_nan_obj->primary_peer_mac, peer_mac))
+		ndi_remove_and_update_primary_connection(psoc, vdev);
+}
+
 static QDF_STATUS
 ndi_update_ndp_session(struct wlan_objmgr_vdev *vdev,
 		       struct qdf_mac_addr *peer_ndi_mac,

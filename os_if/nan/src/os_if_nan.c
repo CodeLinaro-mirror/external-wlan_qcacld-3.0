@@ -3813,6 +3813,26 @@ int os_if_nan_process_del_sta(uint8_t vdev_id,
 		goto req_cleanup;
 	}
 
+	/*
+	 * If no active NDP peers remain after this deletion, clean up the
+	 * policy_mgr entry and primary connection state that were set up in
+	 * nan_handle_ndp_channel_info().  This mirrors the cleanup done in
+	 * nan_handle_end_ind() for the FW-initiated NDP_END_IND path.
+	 */
+	{
+		struct wlan_objmgr_vdev *vdev =
+			wlan_objmgr_get_vdev_by_id_from_psoc(psoc, vdev_id,
+							      WLAN_NAN_ID);
+
+		if (vdev) {
+			if (!ucfg_nan_get_active_peers(vdev))
+				ucfg_nan_handle_ndi_peer_departed(
+					vdev,
+					(struct qdf_mac_addr *)peer_addr);
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
+		}
+	}
+
 	osif_debug("NDI peer deleted successfully");
 
 req_cleanup:

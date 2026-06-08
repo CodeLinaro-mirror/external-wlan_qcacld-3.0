@@ -219,6 +219,12 @@ inline uint32_t ucfg_nan_get_active_peers(struct wlan_objmgr_vdev *vdev)
 
 	return val;
 }
+
+void ucfg_nan_handle_ndi_peer_departed(struct wlan_objmgr_vdev *vdev,
+				       const struct qdf_mac_addr *peer_mac)
+{
+	nan_handle_ndi_peer_departed(vdev, peer_mac);
+}
 inline QDF_STATUS ucfg_nan_set_ndp_create_transaction_id(
 				struct wlan_objmgr_vdev *vdev, uint16_t val)
 {
