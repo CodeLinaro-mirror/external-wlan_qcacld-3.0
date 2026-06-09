@@ -31187,6 +31187,9 @@ done:
 				return -EINVAL;
 			}
 		}
+		if (pairwise)
+			wma_set_peer_ucast_cipher(mac_address.bytes,
+						  ucast_cipher, cipher_cap);
 		fallthrough;
 	case QDF_STA_MODE:
 	case QDF_P2P_CLIENT_MODE:
