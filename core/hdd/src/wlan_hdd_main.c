@@ -10786,8 +10786,11 @@ static void hdd_stop_and_cleanup_ndi(struct wlan_hdd_link_info *link_info)
 			msecs_to_jiffies(SME_CMD_STOP_BSS_TIMEOUT));
 		if (!rc)
 			hdd_warn("disconn_comp_var wait fail");
-		hdd_cleanup_ndi(link_info);
+	} else {
+		hdd_warn("vdev %d: NDI stop failed, status %d",
+			 link_info->vdev_id, status);
 	}
+	hdd_cleanup_ndi(link_info);
 }
 
 static void

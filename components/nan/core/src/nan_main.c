@@ -2884,6 +2884,8 @@ static QDF_STATUS nan_discovery_disable_req(struct nan_disable_req *req)
 {
 	struct nan_psoc_priv_obj *psoc_nan_obj;
 	struct wlan_nan_tx_ops *tx_ops;
+	uint32_t ndi_count, ndi_vdev_id, i;
+	QDF_STATUS status;
 
 	/*
 	 * State was already set to Disabled by failed Enable
@@ -2892,6 +2894,25 @@ static QDF_STATUS nan_discovery_disable_req(struct nan_disable_req *req)
 	 */
 	if (NAN_DISC_DISABLED == nan_get_discovery_state(req->psoc))
 		return QDF_STATUS_SUCCESS;
+
+	/*
+	 * End all NDPs and cleanup NDI vdevs before sending NAN disable to
+	 * firmware. This ensures firmware does not have active NDP sessions
+	 * when it processes the disable command.
+	 */
+	ndi_count = policy_mgr_mode_specific_connection_count(req->psoc,
+							      PM_NDI_MODE,
+							      NULL);
+	nan_debug("NAN stop: disabling %u NDI vdev(s) before NAN disable cmd",
+		  ndi_count);
+	for (i = 0; i < ndi_count; i++) {
+		ndi_vdev_id = policy_mgr_mode_specific_vdev_id(req->psoc,
+							       PM_NDI_MODE);
+		status = ucfg_nan_disable_ndi(req->psoc, ndi_vdev_id);
+		if (QDF_IS_STATUS_ERROR(status))
+			nan_err("Failed to disable NDI vdev %u, status %d",
+				ndi_vdev_id, status);
+	}
 
 	psoc_nan_obj = nan_get_psoc_priv_obj(req->psoc);
 	if (!psoc_nan_obj) {
