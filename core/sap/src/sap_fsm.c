@@ -1362,7 +1362,7 @@ sap_validate_chan(struct sap_context *sap_context,
 
 	if (sap_context->vdev)
 		opmode = wlan_vdev_mlme_get_opmode(sap_context->vdev);
-
+#if 0
 	if (opmode == QDF_SAP_MODE &&
 	    wlan_nan_is_sta_sap_nan_allowed(mac_ctx->psoc) &&
 	    policy_mgr_mode_specific_connection_count(mac_ctx->psoc,
@@ -1374,6 +1374,7 @@ sap_validate_chan(struct sap_context *sap_context,
 						sap_context->chan_freq);
 		return QDF_STATUS_SUCCESS;
 	}
+#endif
 
 	/*
 	 * For AUTO GO mode. PCL is not taken into consideration so it can

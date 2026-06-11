@@ -8399,7 +8399,7 @@ int wlan_hdd_cfg80211_start_bss(struct wlan_hdd_link_info *link_info,
 	config->chan_freq = wlan_ll_lt_sap_override_freq(hdd_ctx->psoc,
 							 link_info->vdev_id,
 							 config->chan_freq);
-
+#if 0
 	/* Override SAP freq to 2GHz channel 6 if NAN interface is present */
 	if (adapter->device_mode == QDF_SAP_MODE &&
 	    wlan_nan_is_sta_sap_nan_allowed(hdd_ctx->psoc) &&
@@ -8413,6 +8413,8 @@ int wlan_hdd_cfg80211_start_bss(struct wlan_hdd_link_info *link_info,
 			  link_info->vdev_id, config->chan_freq, new_freq);
 		config->chan_freq = new_freq;
 	}
+#endif
+
 	if (!config->chan_freq) {
 		hdd_err("vdev %d invalid ch_freq: %d", link_info->vdev_id,
 			config->chan_freq);
