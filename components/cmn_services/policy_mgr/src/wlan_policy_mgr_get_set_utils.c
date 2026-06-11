@@ -59,10 +59,11 @@
 #define INVALID_CHANNEL_ID 0
 
 #define IS_FREQ_ON_MAC_ID(freq_range, freq, mac_id) \
-	((freq >= freq_range[mac_id].low_2ghz_freq && \
-	  freq <= freq_range[mac_id].high_2ghz_freq) || \
-	(freq >= freq_range[mac_id].low_5ghz_freq && \
-	 freq <= freq_range[mac_id].high_5ghz_freq))
+	((freq) && \
+	 ((freq >= freq_range[mac_id].low_2ghz_freq && \
+	   freq <= freq_range[mac_id].high_2ghz_freq) || \
+	  (freq >= freq_range[mac_id].low_5ghz_freq && \
+	   freq <= freq_range[mac_id].high_5ghz_freq)))
 
 /**
  * policy_mgr_debug_alert() - fatal error alert
