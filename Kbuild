@@ -3619,6 +3619,18 @@ ifeq ($(findstring yes, $(found)), yes)
 ccflags-y += -DNL80211_EXT_FEATURE_PROBE_AP_SUPPORT
 endif
 
+# WLAN_FEATURE_11BI_SECURITY
+# Used to indicate the Linux Kernel contains support for 802.11bi
+# (Enhanced Privacy and Key Establishment) external authentication via
+# NL80211_AUTHTYPE_IEEE8021X.
+#
+# This feature was added to wireless-next via:
+# https://git.kernel.org/pub/scm/linux/kernel/git/wireless/wireless-next.git/commit/?id=bd77375097357b46af00db1316ceab5e82ccbc8b
+found = $(shell if grep -qF "NL80211_AUTHTYPE_IEEE8021X" $(srctree)/include/uapi/linux/nl80211.h; then echo "yes" ;else echo "no" ;fi;)
+ifeq ($(findstring yes, $(found)), yes)
+ccflags-y += -DWLAN_FEATURE_11BI_SECURITY
+endif
+
 ifeq ($(CONFIG_WLAN_FEATURE_MULTI_LINK_SAP), y)
 CONFIG_WLAN_DP_MLO_DEV_CTX := y
 CONFIG_QCA_DP_TX_FW_METADATA_V2 := y

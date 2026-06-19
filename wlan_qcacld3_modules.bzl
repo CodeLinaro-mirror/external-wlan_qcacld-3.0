@@ -2743,6 +2743,11 @@ def _define_module_for_target_variant_chipset(target, variant, chipset):
             "file": "include/uapi/linux/nl80211.h",
             "flag": "NL80211_EXT_FEATURE_PROBE_AP_SUPPORT",
         },
+        {
+            "pattern": "NL80211_AUTHTYPE_IEEE8021X",
+            "file": "include/uapi/linux/nl80211.h",
+            "flag": "WLAN_FEATURE_11BI_SECURITY",
+        },
     ]
 
     cmd = 'touch "$@"\n'
