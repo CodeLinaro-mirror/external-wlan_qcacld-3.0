@@ -5917,6 +5917,11 @@ __wlan_hdd_cfg80211_get_features(struct wiphy *wiphy,
 	wlan_hdd_set_sar_user_scenario_to_dsi_mapping_feature(hdd_ctx->config,
 							      feature_flags);
 	wlan_hdd_set_11bi_pmkid_privacy_feature(hdd_ctx->psoc, feature_flags);
+	wlan_cfg80211_set_feature(feature_flags,
+				  QCA_WLAN_VENDOR_FEATURE_SUPPORT_PMKSA_PRIVACY);
+	wlan_cfg80211_set_feature(feature_flags,
+				  QCA_WLAN_VENDOR_FEATURE_SUPPORT_SAE_PW_ID_CHANGE);
+	hdd_debug("Advertise PMKSA_PRIVACY & SAE_PW_ID_CHANGE caps");
 
 	skb = wlan_cfg80211_vendor_cmd_alloc_reply_skb(wiphy,
 						       sizeof(feature_flags) +
@@ -26305,6 +26310,10 @@ wlan_external_auth_policy[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_MAX + 1] = {
 			.type = NLA_BINARY, .len = ETH_ALEN },
 	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_PTK_KCK] = {
 			.type = NLA_BINARY, .len = MAX_KCK_LEN },
+	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_RSN_CAPAB] = {
+			.type = NLA_U16 },
+	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_RSNXE_DATA] = {
+			.type = NLA_BINARY },
 };
 
 #define FEATURE_EXTERNAL_AUTHENTICATION_COMMAND                         \
@@ -26440,6 +26449,23 @@ wlan_parse_external_auth_vendor_cmd(struct hdd_context *hdd_ctx,
 		}
 	}
 
+	attribute = QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_RSN_CAPAB;
+	if (attrs[attribute])
+		ext_auth_info->rsn_capab = nla_get_u16(attrs[attribute]);
+
+	attribute = QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_RSNXE_DATA;
+	if (attrs[attribute]) {
+		size_t rsnxe_len = nla_len(attrs[attribute]);
+
+		if (rsnxe_len > sizeof(ext_auth_info->rsnxe_data)) {
+			hdd_warn("RSNXE length (%zu) exceeds max, truncating",
+				 rsnxe_len);
+			rsnxe_len = sizeof(ext_auth_info->rsnxe_data);
+		}
+		ext_auth_info->rsnxe_len = (uint8_t)rsnxe_len;
+		qdf_mem_copy(ext_auth_info->rsnxe_data,
+			     nla_data(attrs[attribute]), rsnxe_len);
+	}
 
 	hdd_debug("vdev:%d External authentication status:%d received MLD_ADDR: " QDF_MAC_ADDR_FMT " BSSID: " QDF_MAC_ADDR_FMT "SSID: " QDF_SSID_FMT,
 		  ext_auth_info->vdev_id, ext_auth_info->status_code,
@@ -30834,7 +30860,6 @@ static int wlan_hdd_add_key_sta(struct wlan_objmgr_pdev *pdev,
 {
 	struct wlan_objmgr_vdev *vdev;
 	int errno;
-	QDF_STATUS status;
 	struct hdd_adapter *adapter = link_info->adapter;
 
 	vdev = hdd_objmgr_get_vdev_by_user(link_info, WLAN_OSIF_ID);
