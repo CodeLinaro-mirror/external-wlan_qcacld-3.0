@@ -2669,9 +2669,20 @@ wma_handle_peer_create_cmd(tp_wma_handle wma,
 #ifdef WLAN_FEATURE_11BI_SECURITY
 static bool wma_peer_is_11bi(struct wlan_objmgr_vdev *vdev)
 {
-	return wlan_crypto_vdev_has_auth_mode(vdev, BIT(WLAN_CRYPTO_AUTH_EPPKE)) ||
-	       wlan_crypto_vdev_has_auth_mode(vdev,
-					      BIT(WLAN_CRYPTO_AUTH_8021X_IN_AUTH));
+	int32_t auth_algo = wlan_crypto_get_param(vdev,
+						  WLAN_CRYPTO_PARAM_AUTH_ALGO);
+
+	if (auth_algo < 0) {
+		wma_debug("vdev:%d AUTH_ALGO read failed (%d), not 11bi peer",
+			  wlan_vdev_get_id(vdev), auth_algo);
+		return false;
+	}
+	wma_debug("vdev:%d auth_algo:%d is_11bi:%d",
+		  wlan_vdev_get_id(vdev), auth_algo,
+		  (auth_algo == eSIR_AUTH_TYPE_EPPKE ||
+		   auth_algo == eSIR_AUTH_TYPE_8021X_IN_AUTH));
+	return auth_algo == eSIR_AUTH_TYPE_EPPKE ||
+	       auth_algo == eSIR_AUTH_TYPE_8021X_IN_AUTH;
 }
 #else
 static inline bool wma_peer_is_11bi(struct wlan_objmgr_vdev *vdev)
