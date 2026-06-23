@@ -829,6 +829,9 @@ struct pe_session {
 
 	uint32_t assocRspLen;
 	uint8_t *assocRsp;
+#ifdef WLAN_FEATURE_11BI_SECURITY
+	bool assoc_rsp_protected;
+#endif
 	tAniSirDph dph;
 	void **parsedAssocReq;
 	uint32_t RICDataLen;

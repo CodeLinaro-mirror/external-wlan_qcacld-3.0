@@ -1147,6 +1147,19 @@ void lim_send_join_fail_on_vdev(struct mac_context *mac_ctx,
 			session_entry);
 }
 
+#ifdef WLAN_FEATURE_11BI_SECURITY
+static void lim_save_assoc_rsp_protected(struct pe_session *session_entry,
+					 tpSirMacMgmtHdr hdr)
+{
+	session_entry->assoc_rsp_protected = hdr->fc.wep;
+}
+#else
+static inline void lim_save_assoc_rsp_protected(struct pe_session *session_entry,
+						 tpSirMacMgmtHdr hdr)
+{
+}
+#endif
+
 /**
  * lim_process_assoc_rsp_frame() - Processes assoc response
  * @mac_ctx: Pointer to Global MAC structure
@@ -1401,6 +1414,7 @@ lim_process_assoc_rsp_frame(struct mac_context *mac_ctx, uint8_t *rx_pkt_info,
 			session_entry->assocRspLen = frame_body_len;
 		}
 	}
+	lim_save_assoc_rsp_protected(session_entry, hdr);
 
 	lim_update_ric_data(mac_ctx, session_entry, assoc_rsp);
 
