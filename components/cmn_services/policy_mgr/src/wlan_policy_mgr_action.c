@@ -2682,11 +2682,11 @@ policy_mgr_nan_sap_post_enable_conc_check(struct wlan_objmgr_psoc *psoc)
 						       true);
 		if (status == QDF_STATUS_SUCCESS)
 			status = QDF_STATUS_E_PENDING;
+	}
 		/* Below action in case of STA + SAP + NDP capability.
 		 * Move SAP to 2GHz SCC STA channel in case of legacy conn.
 		 * Move SAP to 2GHz NAN SCC channel in case of ML conn.
 		 * Move SAP to 2GHz in case of 5GHz or 6GHz conn.
-		 */
 	} else if (wlan_nan_is_sta_sap_nan_allowed(psoc)) {
 		freq_2g = nan_freq_2g;
 		if (sta_cnt && num_ml_sta < 2) {
@@ -2708,6 +2708,8 @@ policy_mgr_nan_sap_post_enable_conc_check(struct wlan_objmgr_psoc *psoc)
 				status = QDF_STATUS_E_PENDING;
 		}
 	}
+		 */
+	policy_mgr_err("akodukul - Removing SCC for SAP+NAN Concurrency  ");
 end:
 	pm_ctx->sta_ap_intf_check_work_info->nan_force_scc_in_progress = false;
 

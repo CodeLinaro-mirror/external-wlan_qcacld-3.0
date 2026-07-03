@@ -4958,8 +4958,8 @@ policy_mgr_get_pref_force_scc_freq(struct wlan_objmgr_psoc *psoc,
 			continue;
 		if (ml_sap_vdev && (conc_ml_sap_freq == pcl_freq))
 			continue;
-		if (nan_scc_freq && pcl_freq != nan_scc_freq)
-			continue;
+		//if (nan_scc_freq && pcl_freq != nan_scc_freq)
+		//	continue;
 
 		/**
 		 * Skip indoor/DFS channels for non-DBS chip, if STA+SAP

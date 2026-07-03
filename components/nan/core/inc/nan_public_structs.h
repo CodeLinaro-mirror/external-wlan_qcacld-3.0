@@ -970,7 +970,7 @@ struct nan_local_sched_channel {
 struct nan_local_sched_params {
 	uint8_t vdev_id;
 	struct wlan_objmgr_psoc *psoc;
-	uint16_t schedule[NAN_MAX_SCHEDULE_SLOTS];
+	uint8_t schedule[NAN_MAX_SCHEDULE_SLOTS];
 	uint8_t num_channels;
 	struct nan_local_sched_channel ch[NAN_MAX_CHANNELS];
 };

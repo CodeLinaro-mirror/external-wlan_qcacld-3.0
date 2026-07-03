@@ -10954,9 +10954,8 @@ void lim_process_ap_ecsa_timeout(void *data)
 
 	mac_ctx = session->mac_ctx;
 
-	if (!session->dfsIncludeChanSwIe &&
-	    !session->bw_update_include_ch_sw_ie) {
-		pe_debug("session->dfsIncludeChanSwIe/chWidthUpdateIncludeChanSwIe not set");
+	if (!session->dfsIncludeChanSwIe) {
+		pe_debug("session->dfsIncludeChanSwIe/chWidthUpdateIncludeChanSwIe not set  DBLG %d value %d", session->dfsIncludeChanSwIe, session->bw_update_include_ch_sw_ie);
 		return;
 	}
 
