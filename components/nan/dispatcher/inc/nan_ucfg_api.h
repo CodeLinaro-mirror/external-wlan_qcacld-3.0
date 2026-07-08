@@ -750,7 +750,26 @@ QDF_STATUS ucfg_nan_get_peer_ndi_addr_by_id(struct wlan_objmgr_vdev *vdev,
 	return QDF_STATUS_E_NOSUPPORT;
 }
 #endif
+/**
+ * ucfg_nan_is_peer_exist_for_opmode() - wrapper for nan_is_peer_exist_for_opmode
+ * @psoc: pointer to PSOC object
+ * @peer_mac_addr: peer MAC address
+ * @opmode: vdev OP mode to match
+ *
+ * Return: true if the peer exists on a vdev of the given opmode, else false
+ */
+bool ucfg_nan_is_peer_exist_for_opmode(struct wlan_objmgr_psoc *psoc,
+				       struct qdf_mac_addr *peer_mac_addr,
+				       enum QDF_OPMODE opmode);
 #else /* WLAN_FEATURE_NAN */
+
+static inline
+bool ucfg_nan_is_peer_exist_for_opmode(struct wlan_objmgr_psoc *psoc,
+				       struct qdf_mac_addr *peer_mac_addr,
+				       enum QDF_OPMODE opmode)
+{
+	return false;
+}
 
 static inline
 void ucfg_nan_set_tgt_caps(struct wlan_objmgr_psoc *psoc,

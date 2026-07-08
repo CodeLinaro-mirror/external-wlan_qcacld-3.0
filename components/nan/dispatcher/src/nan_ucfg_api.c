@@ -1993,3 +1993,12 @@ bool ucfg_nan_is_fw_support_ap_assisted_dfs(struct wlan_objmgr_psoc *psoc)
 	return nan_is_fw_support_ap_assisted_dfs(psoc);
 }
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
+
+#ifdef WLAN_FEATURE_NAN
+bool ucfg_nan_is_peer_exist_for_opmode(struct wlan_objmgr_psoc *psoc,
+				       struct qdf_mac_addr *peer_mac_addr,
+				       enum QDF_OPMODE opmode)
+{
+	return nan_is_peer_exist_for_opmode(psoc, peer_mac_addr, opmode);
+}
+#endif /* WLAN_FEATURE_NAN */

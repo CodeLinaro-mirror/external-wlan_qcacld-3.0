@@ -4430,6 +4430,40 @@ int os_if_nan_ndi_peer_create(uint8_t vdev_id,
 	osif_debug("Creating NDI peer: vdev_id=%u, peer_mac=" QDF_MAC_ADDR_FMT,
 		   vdev_id, QDF_MAC_ADDR_REF(peer_mac->bytes));
 
+	/*
+	 * When NMI == NDI the peer already exists on the NAN discovery vdev.
+	 * Delete it synchronously here, before posting the NDI peer-create
+	 * request, so firmware has fully processed the delete before the
+	 * create arrives — avoiding the race that arises when both happen
+	 * inside the WMA/scheduler context.
+	 */
+	if (ucfg_nan_is_peer_exist_for_opmode(psoc, peer_mac,
+					      QDF_NAN_DISC_MODE)) {
+		struct wlan_objmgr_peer *nmi_peer;
+		uint8_t nmi_vdev_id;
+
+		nmi_peer = wlan_objmgr_get_peer_by_mac(psoc, peer_mac->bytes,
+						       WLAN_NAN_ID);
+		if (!nmi_peer) {
+			osif_err("NMI peer " QDF_MAC_ADDR_FMT " not found in objmgr",
+				 QDF_MAC_ADDR_REF(peer_mac->bytes));
+			return -EINVAL;
+		}
+		nmi_vdev_id = wlan_vdev_get_id(wlan_peer_get_vdev(nmi_peer));
+		wlan_objmgr_peer_release_ref(nmi_peer, WLAN_NAN_ID);
+
+		osif_debug("NMI peer " QDF_MAC_ADDR_FMT " exists on NAN disc vdev %d, deleting before NDI peer create",
+			   QDF_MAC_ADDR_REF(peer_mac->bytes), nmi_vdev_id);
+
+		status = ucfg_nan_send_delete_pasn_peer(psoc, nmi_vdev_id,
+							peer_mac);
+		if (QDF_IS_STATUS_ERROR(status)) {
+			osif_err("Failed to delete NMI peer before NDI create, status: %d",
+				 status);
+			return qdf_status_to_os_return(status);
+		}
+	}
+
 	status = ucfg_nan_ndi_peer_create(psoc, vdev_id, peer_mac);
 	if (QDF_IS_STATUS_ERROR(status)) {
 		osif_err("Failed to create NDI peer: %d", status);
