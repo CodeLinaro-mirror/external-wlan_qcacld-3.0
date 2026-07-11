@@ -3007,6 +3007,26 @@ static QDF_STATUS nan_discovery_generic_req(struct nan_generic_req *req)
 	return tx_ops->nan_discovery_req_tx(req, NAN_GENERIC_REQ);
 }
 
+static QDF_STATUS nan_discovery_test_config_req(struct nan_test_config_req *req)
+{
+	struct nan_psoc_priv_obj *psoc_nan_obj;
+	struct wlan_nan_tx_ops *tx_ops;
+
+	psoc_nan_obj = nan_get_psoc_priv_obj(req->psoc);
+	if (!psoc_nan_obj) {
+		nan_err("psoc_nan_obj is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	tx_ops = &psoc_nan_obj->tx_ops;
+	if (!tx_ops->nan_discovery_req_tx) {
+		nan_err("NAN Discovery tx op is NULL");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	return tx_ops->nan_discovery_req_tx(req, NAN_TEST_CONFIG_REQ);
+}
+
 QDF_STATUS nan_discovery_flush_callback(struct scheduler_msg *msg)
 {
 	struct wlan_objmgr_psoc *psoc;
@@ -3029,6 +3049,9 @@ QDF_STATUS nan_discovery_flush_callback(struct scheduler_msg *msg)
 	case NAN_GENERIC_REQ:
 		psoc = ((struct nan_generic_req *)msg->bodyptr)->psoc;
 		break;
+	case NAN_TEST_CONFIG_REQ:
+		qdf_mem_free(msg->bodyptr);
+		return QDF_STATUS_SUCCESS;
 	default:
 		nan_err("Unsupported request type: %d", msg->type);
 		qdf_mem_free(msg->bodyptr);
@@ -3064,6 +3087,10 @@ QDF_STATUS nan_discovery_scheduled_handler(struct scheduler_msg *msg)
 	case NAN_CHANGE_CONF_REQ:
 		status = nan_discovery_change_conf_req(msg->bodyptr);
 		break;
+	case NAN_TEST_CONFIG_REQ:
+		status = nan_discovery_test_config_req(msg->bodyptr);
+		qdf_mem_free(msg->bodyptr);
+		return status;
 	default:
 		nan_err("Unsupported request type: %d", msg->type);
 		qdf_mem_free(msg->bodyptr);

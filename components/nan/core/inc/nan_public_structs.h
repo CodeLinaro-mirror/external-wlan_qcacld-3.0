@@ -169,6 +169,28 @@ struct nan_change_conf_req {
 };
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
 
+/**
+ * enum nan_test_conf_change_param - bitmap flags for nan_test_config_req
+ * @NAN_TEST_CONF_CHANGE_NAN_AVAIL_DELAY: DFS avail-update delay param changed
+ */
+enum nan_test_conf_change_param {
+	NAN_TEST_CONF_CHANGE_NAN_AVAIL_DELAY = 0x00000001,
+};
+
+/**
+ * struct nan_test_config_req - NAN test configuration request
+ * @psoc: Pointer to the psoc object
+ * @vdev_id: vdev id of the NAN management interface
+ * @nan_test_conf_change_bitmap: bitmap of changed params (@nan_test_conf_change_param)
+ * @nan_dfs_delay_nan_avail_update: DFS evacuation delay for NAN avail update (ms)
+ */
+struct nan_test_config_req {
+	struct wlan_objmgr_psoc *psoc;
+	uint8_t vdev_id;
+	uint32_t nan_test_conf_change_bitmap;
+	uint32_t nan_dfs_delay_nan_avail_update;
+};
+
 /*
  * The NAN Cluster ID is a MAC address that takes a value from
  * 50-6F-9A-01-00-00 to 50-6F-9A-01-FF-FF and is carried in the A3 field of
@@ -197,12 +219,14 @@ enum nan_disable_req_type {
  * @NAN_ENABLE_REQ: Request type for enabling the NAN Discovery
  * @NAN_DISABLE_REQ: Request type for disabling the NAN Discovery
  * @NAN_CHANGE_CONF_REQ: Request type for changing NAN configuration
+ * @NAN_TEST_CONFIG_REQ: Request type for NAN test configuration
  */
 enum nan_discovery_msg_type {
 	NAN_GENERIC_REQ = 0,
 	NAN_ENABLE_REQ  = 1,
 	NAN_DISABLE_REQ = 2,
 	NAN_CHANGE_CONF_REQ = 3,
+	NAN_TEST_CONFIG_REQ = 4,
 };
 
 /**

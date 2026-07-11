@@ -10084,6 +10084,8 @@ wlan_hdd_wifi_test_config_policy[
 			.type = NLA_U8},
 		[QCA_WLAN_VENDOR_ATTR_CONFIG_NAN_WARMUP_TIMER] = {
 			.type = NLA_U16},
+		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_DELAY_AVAIL_UPDATE] = {
+			.type = NLA_U16},
 
 };
 
@@ -19036,6 +19038,27 @@ BTM_REQ_RESP_DONE:
 
 		hdd_debug("NAN WarmUp timer value: %u seconds", warmup_timer_val);
 		ucfg_nan_set_warmup_timer(hdd_ctx->psoc, warmup_timer_val);
+	}
+
+	cmd_id = QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_DELAY_AVAIL_UPDATE;
+	if (tb[cmd_id]) {
+		struct nan_test_config_req nan_test_req = {0};
+		uint16_t delay_ms = nla_get_u16(tb[cmd_id]);
+
+		hdd_debug("NAN DFS avail update delay: %u ms for vdev:%d",
+			  delay_ms, link_info->vdev_id);
+		nan_test_req.psoc = hdd_ctx->psoc;
+		nan_test_req.vdev_id = link_info->vdev_id;
+		nan_test_req.nan_test_conf_change_bitmap =
+				NAN_TEST_CONF_CHANGE_NAN_AVAIL_DELAY;
+		nan_test_req.nan_dfs_delay_nan_avail_update = delay_ms;
+		status = ucfg_nan_discovery_req(&nan_test_req,
+						NAN_TEST_CONFIG_REQ);
+		if (QDF_IS_STATUS_ERROR(status)) {
+			hdd_err("Failed to set NAN DFS avail update delay");
+			ret_val = qdf_status_to_os_return(status);
+			goto send_err;
+		}
 	}
 
 	if (update_sme_cfg)

@@ -912,6 +912,19 @@ QDF_STATUS ucfg_nan_discovery_req(void *in_req, uint32_t req_type)
 			len = sizeof(struct nan_change_conf_req);
 			break;
 		}
+	case NAN_TEST_CONFIG_REQ: {
+			struct nan_test_config_req *req = in_req;
+
+			psoc = req->psoc;
+			psoc_priv = nan_get_psoc_priv_obj(psoc);
+			if (!psoc_priv) {
+				nan_err("nan psoc priv object is NULL");
+				return QDF_STATUS_E_INVAL;
+			}
+
+			len = sizeof(struct nan_test_config_req);
+			break;
+		}
 	case NAN_DISABLE_REQ: {
 			struct nan_disable_req *req = in_req;
 
@@ -969,7 +982,8 @@ QDF_STATUS ucfg_nan_discovery_req(void *in_req, uint32_t req_type)
 
 	msg.bodyptr = qdf_mem_malloc(len);
 	if (!msg.bodyptr) {
-		wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
+		if (req_type != NAN_TEST_CONFIG_REQ)
+			wlan_objmgr_psoc_release_ref(psoc, WLAN_NAN_ID);
 		return QDF_STATUS_E_NOMEM;
 	}
 
@@ -978,7 +992,8 @@ QDF_STATUS ucfg_nan_discovery_req(void *in_req, uint32_t req_type)
 	msg.callback = nan_discovery_scheduled_handler;
 	msg.flush_callback = nan_discovery_flush_callback;
 
-	if (req_type == NAN_GENERIC_REQ || req_type == NAN_CHANGE_CONF_REQ)
+	if (req_type == NAN_GENERIC_REQ || req_type == NAN_CHANGE_CONF_REQ ||
+	    req_type == NAN_TEST_CONFIG_REQ)
 		goto post_msg;
 
 	request = osif_request_alloc(&params);
@@ -1002,7 +1017,8 @@ post_msg:
 		nan_discovery_flush_callback(&msg);
 	}
 
-	if (req_type != NAN_GENERIC_REQ && req_type != NAN_CHANGE_CONF_REQ) {
+	if (req_type != NAN_GENERIC_REQ && req_type != NAN_CHANGE_CONF_REQ &&
+	    req_type != NAN_TEST_CONFIG_REQ) {
 		recovery = cds_is_driver_recovering();
 		if (!recovery)
 			err = osif_request_wait_for_response(request);

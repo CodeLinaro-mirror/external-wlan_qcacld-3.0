@@ -1506,6 +1506,32 @@ target_if_nan_change_conf_req(struct nan_change_conf_req *nan_req)
 	else
 		return QDF_STATUS_E_INVAL;
 }
+
+static QDF_STATUS
+target_if_nan_test_config_req(struct nan_test_config_req *nan_req)
+{
+	struct wmi_unified *wmi_handle;
+	struct wlan_objmgr_psoc *psoc;
+
+	if (!nan_req) {
+		target_if_err("Invalid req.");
+		return QDF_STATUS_E_INVAL;
+	}
+	psoc = nan_req->psoc;
+
+	if (!psoc) {
+		target_if_err("psoc is null.");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	wmi_handle = get_wmi_unified_hdl_from_psoc(psoc);
+	if (!wmi_handle) {
+		target_if_err("wmi_handle is null.");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	return wmi_unified_nan_test_config_req(wmi_handle, nan_req);
+}
 #else
 static QDF_STATUS target_if_nan_standard_req(struct wlan_objmgr_psoc *psoc,
 					     void *nan_req)
@@ -1515,6 +1541,12 @@ static QDF_STATUS target_if_nan_standard_req(struct wlan_objmgr_psoc *psoc,
 
 static QDF_STATUS
 target_if_nan_change_conf_req(struct nan_change_conf_req *nan_req)
+{
+	return QDF_STATUS_E_INVAL;
+}
+
+static QDF_STATUS
+target_if_nan_test_config_req(struct nan_test_config_req *nan_req)
 {
 	return QDF_STATUS_E_INVAL;
 }
@@ -1582,6 +1614,9 @@ static QDF_STATUS target_if_nan_discovery_req(void *req, uint32_t req_type)
 		}
 	case NAN_CHANGE_CONF_REQ:
 		status = target_if_nan_change_conf_req(req);
+		break;
+	case NAN_TEST_CONFIG_REQ:
+		status = target_if_nan_test_config_req(req);
 		break;
 	default:
 		target_if_err("Invalid NAN req type");
