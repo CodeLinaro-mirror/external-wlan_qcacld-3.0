@@ -27883,7 +27883,8 @@ int wlan_hdd_cfg80211_init(struct device *dev,
 			| WIPHY_FLAG_4ADDR_STATION
 #endif
 			| WIPHY_FLAG_OFFCHAN_TX
-			| WIPHY_FLAG_NETNS_OK;
+			| WIPHY_FLAG_NETNS_OK
+			| WIPHY_FLAG_IBSS_RSN;
 
 	if (ucfg_pmo_get_suspend_mode(hdd_ctx->psoc) == PMO_SUSPEND_WOW) {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 11, 0))
