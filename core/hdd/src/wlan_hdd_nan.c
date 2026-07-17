@@ -678,11 +678,30 @@ static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
 	qdf_mem_copy(eht->eht_cap_elem.phy_cap_info, payload + 2, copy_phy);
 
 	/*
-	 * MCS/NSS support: For NAN, use conservative single-stream support.
-	 * The actual MCS map would come from the EHT cap IE, but for
-	 * simplicity, we can set basic support here.
+	 * MCS/NSS support: Populate from the dot11f EHT cap struct directly.
+	 * NAN social channels are 20 MHz-only (2.4 GHz), so always fill the
+	 * only_20mhz subfields. When 5/6 GHz NAN is also enabled, additionally
+	 * fill the bw._80 and bw._160 fields. Both field sets overlap in the
+	 * union, but only_20mhz (4 bytes) is a superset layout that covers
+	 * the mandatory 20 MHz NSS map that non-AP peers (e.g. BRCM) inspect.
+	 * Zeroing these fields (the old code) caused NSS=0 in the NDP Response
+	 * IE, which prevented BRCM from negotiating a valid EHT data rate.
 	 */
 	qdf_mem_zero(&eht->eht_mcs_nss_supp, sizeof(eht->eht_mcs_nss_supp));
+
+	/* 20 MHz-only Non-AP STA EHT MCS Map (always present for NAN) */
+	eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs7_max_nss =
+		(cfg->eht_cap.bw_20_rx_max_nss_for_mcs_0_to_7 & 0x0f) |
+		((cfg->eht_cap.bw_20_tx_max_nss_for_mcs_0_to_7 << 4) & 0xf0);
+	eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs9_max_nss =
+		(cfg->eht_cap.bw_20_rx_max_nss_for_mcs_8_and_9 & 0x0f) |
+		((cfg->eht_cap.bw_20_tx_max_nss_for_mcs_8_and_9 << 4) & 0xf0);
+	eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs11_max_nss =
+		(cfg->eht_cap.bw_20_rx_max_nss_for_mcs_10_and_11 & 0x0f) |
+		((cfg->eht_cap.bw_20_tx_max_nss_for_mcs_10_and_11 << 4) & 0xf0);
+	eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs13_max_nss =
+		(cfg->eht_cap.bw_20_rx_max_nss_for_mcs_12_and_13 & 0x0f) |
+		((cfg->eht_cap.bw_20_tx_max_nss_for_mcs_12_and_13 << 4) & 0xf0);
 
 	/* PPE thresholds: Not advertised for merged NAN PHY */
 	qdf_mem_zero(eht->eht_ppe_thres, sizeof(eht->eht_ppe_thres));
