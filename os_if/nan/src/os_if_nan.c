@@ -4465,6 +4465,10 @@ int os_if_nan_ndi_peer_create(uint8_t vdev_id,
 	}
 
 	status = ucfg_nan_ndi_peer_create(psoc, vdev_id, peer_mac);
+	if (status == QDF_STATUS_E_ALREADY) {
+		osif_debug("NDI peer already exists, no wait needed");
+		return 0;
+	}
 	if (QDF_IS_STATUS_ERROR(status)) {
 		osif_err("Failed to create NDI peer: %d", status);
 		return qdf_status_to_os_return(status);

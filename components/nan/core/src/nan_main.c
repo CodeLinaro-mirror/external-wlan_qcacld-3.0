@@ -1209,6 +1209,11 @@ QDF_STATUS nan_ndi_peer_create_req(struct wlan_objmgr_psoc *psoc, uint8_t vdev_i
 	/* Call the existing callback which invokes lim_add_ndi_peer_converged */
 	status = psoc_nan_obj->cb_obj.add_ndi_peer(vdev_id, *peer_mac);
 
+	if (status == QDF_STATUS_E_ALREADY) {
+		nan_debug("NDI peer already exists, skipping firmware add");
+		return QDF_STATUS_E_ALREADY;
+	}
+
 	if (QDF_IS_STATUS_ERROR(status)) {
 		nan_err("Failed to add NDI peer: %d", status);
 		return status;

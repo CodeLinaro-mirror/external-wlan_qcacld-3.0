@@ -76,7 +76,7 @@ static QDF_STATUS lim_add_ndi_peer(struct mac_context *mac_ctx,
 	/* peer exists, don't do anything */
 	if (sta_ds) {
 		pe_err("NDI Peer already exists!!");
-		return QDF_STATUS_SUCCESS;
+		return QDF_STATUS_E_ALREADY;
 	}
 	pe_info("Need to create NDI Peer :" QDF_MAC_ADDR_FMT,
 		QDF_MAC_ADDR_REF(peer_mac_addr.bytes));
