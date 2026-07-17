@@ -703,6 +703,12 @@ static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
 		(cfg->eht_cap.bw_20_rx_max_nss_for_mcs_12_and_13 & 0x0f) |
 		((cfg->eht_cap.bw_20_tx_max_nss_for_mcs_12_and_13 << 4) & 0xf0);
 
+	hdd_debug("NAN EHT MCS/NSS (20MHz-only): mcs0-7=0x%02x mcs8-9=0x%02x mcs10-11=0x%02x mcs12-13=0x%02x (rx_nss[3:0] tx_nss[7:4])",
+		  eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs7_max_nss,
+		  eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs9_max_nss,
+		  eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs11_max_nss,
+		  eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs13_max_nss);
+
 	/* PPE thresholds: Not advertised for merged NAN PHY */
 	qdf_mem_zero(eht->eht_ppe_thres, sizeof(eht->eht_ppe_thres));
 }
