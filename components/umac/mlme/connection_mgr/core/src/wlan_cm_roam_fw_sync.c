@@ -1301,7 +1301,7 @@ cm_roam_copy_assoc_key_to_link_vdev(struct wlan_objmgr_vdev *assoc_vdev,
 			     QDF_MAC_ADDR_SIZE);
 		wlan_crypto_release_lock();
 
-		status = wlan_crypto_save_key(link_vdev, key_idx, link_key);
+		status = wlan_crypto_save_key(link_vdev, link_info->ap_link_addr.bytes, key_idx, link_key);
 		if (QDF_IS_STATUS_ERROR(status)) {
 			mlme_err("save key failed for link vdev %d", link_vdev_id);
 			qdf_mem_free(link_key);
@@ -1368,7 +1368,7 @@ cm_roam_update_link_vdev_keys(struct wlan_objmgr_vdev *vdev)
 	psoc = wlan_vdev_get_psoc(assoc_vdev);
 	assoc_vdev_id = wlan_vdev_get_id(assoc_vdev);
 
-	link_info = &ml_dev->sta_ctx->links_info[0];
+	link_info = &ml_dev->link_ctx->links_info[0];
 	for (link_iter = 0; link_iter < WLAN_MAX_ML_BSS_LINKS;
 	     link_iter++, link_info++) {
 		if (qdf_is_macaddr_zero(&link_info->link_addr))

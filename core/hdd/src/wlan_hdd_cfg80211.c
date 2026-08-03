@@ -5918,7 +5918,7 @@ __wlan_hdd_cfg80211_get_features(struct wiphy *wiphy,
 							      feature_flags);
 	wlan_hdd_set_11bi_pmkid_privacy_feature(hdd_ctx->psoc, feature_flags);
 	wlan_cfg80211_set_feature(feature_flags,
-				  QCA_WLAN_VENDOR_FEATURE_SUPPORT_PMKSA_PRIVACY);
+				  QCA_WLAN_VENDOR_FEATURE_SUPPORT_PMKSA_CACHING_PRIVACY);
 	wlan_cfg80211_set_feature(feature_flags,
 				  QCA_WLAN_VENDOR_FEATURE_SUPPORT_SAE_PW_ID_CHANGE);
 	hdd_debug("Advertise PMKSA_PRIVACY & SAE_PW_ID_CHANGE caps");
@@ -26306,7 +26306,7 @@ wlan_external_auth_policy[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_MAX + 1] = {
 	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_PMKID] = {
 			.type = NLA_BINARY, .len = PMKID_LEN },
 	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_STATUS_CODE] = { .type = NLA_U16 },
-	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_MLD_ADDR] = {
+	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_AP_MLD_ADDR] = {
 			.type = NLA_BINARY, .len = ETH_ALEN },
 	[QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_PTK_KCK] = {
 			.type = NLA_BINARY, .len = MAX_KCK_LEN },
@@ -26404,7 +26404,7 @@ wlan_parse_external_auth_vendor_cmd(struct hdd_context *hdd_ctx,
 	if (attrs[attribute])
 		ext_auth_info->status_code = nla_get_u16(attrs[attribute]);
 
-	attribute = QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_MLD_ADDR;
+	attribute = QCA_WLAN_VENDOR_ATTR_EXTERNAL_AUTH_AP_MLD_ADDR;
 	if (attrs[attribute]) {
 		if (nla_len(attrs[attribute]) != ETH_ALEN) {
 			hdd_err("Invalid MLD address length %u (expected %u)\n",
@@ -26548,6 +26548,7 @@ exit:
 	return ret;
 }
 
+static
 int wlan_hdd_cfg80211_external_auth_cmd(struct wiphy *wiphy,
 					struct wireless_dev *wdev,
 					const void *data, int data_len)
@@ -30861,6 +30862,7 @@ static int wlan_hdd_add_key_sta(struct wlan_objmgr_pdev *pdev,
 	struct wlan_objmgr_vdev *vdev;
 	int errno;
 	struct hdd_adapter *adapter = link_info->adapter;
+	QDF_STATUS status;
 
 	vdev = hdd_objmgr_get_vdev_by_user(link_info, WLAN_OSIF_ID);
 	if (!vdev)
