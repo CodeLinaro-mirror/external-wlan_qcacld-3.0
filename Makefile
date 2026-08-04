@@ -1,6 +1,5 @@
-#KERNEL_SRC ?= /lib/modules/$(shell uname -r)/build
-KERNEL_SRC ?= /local/mnt/workspace/vinay/wlan_patches/WCN7850_PF/linux
-KBUILD_EXTRA_SYMBOLS += /local/mnt/workspace/vinay/platform_src/Module.symvers
+KERNEL_SRC ?= /local/mnt/workspace/ravinder/wlan_patches/WCN7850_PF/linux
+KBUILD_EXTRA_SYMBOLS += /local/mnt/workspace/ravinder/platform_src/Module.symvers
 export KBUILD_EXTRA_SYMBOLS
 
 # The Make variable $(M) must point to the directory that contains the module

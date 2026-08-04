@@ -1106,7 +1106,7 @@ static inline int pld_pci_thermal_register(struct device *dev,
 static inline void pld_pci_thermal_unregister(struct device *dev,
 					      int mon_id)
 {
-	return 0;
+	return;
 	//cnss_thermal_cdev_unregister(dev, mon_id);
 }
 
