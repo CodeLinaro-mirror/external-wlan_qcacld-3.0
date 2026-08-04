@@ -1778,9 +1778,40 @@ static QDF_STATUS p2p_populate_rmf_field(struct tx_action_context *tx_ctx,
 
 	if (!p2p_soc_obj->p2p_cb.is_mgmt_protected(
 		tx_ctx->vdev_id, wh->i_addr1)) {
-		p2p_debug("non rmf connection vdev %d "QDF_MAC_ADDR_FMT,
-			  tx_ctx->vdev_id, QDF_MAC_ADDR_REF(wh->i_addr1));
-		return QDF_STATUS_SUCCESS;
+		/*
+		 * For a generic PASN peer (pre-association, no PE session),
+		 * is_mgmt_protected returns false even though the key is
+		 * installed. Check if the destination is a PASN peer in objmgr
+		 * with a key installed — if so, treat the frame as protected.
+		 */
+		if (action_category ==
+		    ACTION_CATEGORY_PROTECTED_DUAL_OF_PUBLIC_ACTION) {
+			struct wlan_objmgr_peer *peer;
+			enum wlan_peer_type peer_type;
+			bool is_pasn_peer = false;
+
+			peer = wlan_objmgr_get_peer_by_mac(
+					p2p_soc_obj->soc, wh->i_addr1,
+					WLAN_P2P_ID);
+			if (peer) {
+				peer_type = wlan_peer_get_peer_type(peer);
+				if (peer_type == WLAN_PEER_GENERIC_PASN &&
+				    wlan_peer_is_key_installed(p2p_soc_obj->soc,
+							       wh->i_addr1))
+					is_pasn_peer = true;
+				wlan_objmgr_peer_release_ref(peer, WLAN_P2P_ID);
+			}
+			if (!is_pasn_peer) {
+				p2p_debug("non rmf pasn vdev %d "QDF_MAC_ADDR_FMT,
+					  tx_ctx->vdev_id,
+					  QDF_MAC_ADDR_REF(wh->i_addr1));
+				return QDF_STATUS_SUCCESS;
+			}
+		} else {
+			p2p_debug("non rmf connection vdev %d "QDF_MAC_ADDR_FMT,
+				  tx_ctx->vdev_id, QDF_MAC_ADDR_REF(wh->i_addr1));
+			return QDF_STATUS_SUCCESS;
+		}
 	}
 	if (!qdf_is_macaddr_group((struct qdf_mac_addr *)wh->i_addr1) &&
 	    !qdf_is_macaddr_broadcast((struct qdf_mac_addr *)wh->i_addr1)) {

@@ -33,6 +33,7 @@
 #include "wifi_pos_api.h"
 #include "init_deinit_lmac.h"
 #include "wlan_nan_api_i.h"
+#include "wlan_osif_request_manager.h"
 
 QDF_STATUS
 wma_pasn_peer_remove(struct wlan_objmgr_psoc *psoc,
@@ -202,10 +203,19 @@ wma_pasn_peer_create(struct wlan_objmgr_psoc *psoc,
 			     WMA_PEER_CREATE_RESPONSE_TIMEOUT);
 	/*
 	 * The peer object should be created before sending the WMI peer
-	 * create command to firmware.
+	 * create command to firmware. For generic PASN peers pass the
+	 * host-only WMA_PEER_TYPE_GENERIC_PASN so the objmgr peer gets type
+	 * WLAN_PEER_GENERIC_PASN — this avoids any shared mutable state and
+	 * is safe even when RTT PASN peers are created concurrently.
+	 * The actual WMI command always uses WMI_PEER_TYPE_PASN.
 	 */
 	obj_peer = wma_create_objmgr_peer(wma, vdev_id, peer_addr->bytes,
-					  WMI_PEER_TYPE_PASN, NULL);
+					  (pasn_peer_msg_type ==
+					   WMA_GENERIC_PASN_PEER_CREATE_RESPONSE)
+					  ? WMA_PEER_TYPE_GENERIC_PASN
+					  : WMI_PEER_TYPE_PASN,
+					  NULL);
+
 	if (!obj_peer) {
 		wma_release_wakelock(&wma->wmi_cmd_rsp_wake_lock);
 		return QDF_STATUS_E_FAILURE;
@@ -232,6 +242,25 @@ wma_pasn_peer_create(struct wlan_objmgr_psoc *psoc,
 		wlan_psoc_nif_fw_ext_cap_get(wma->psoc,
 					     WLAN_SOC_F_PEER_CREATE_RESP);
 	if (!is_tgt_peer_conf_supported) {
+		/*
+		 * FW will not send a peer create confirm event.  Signal the
+		 * waiting thread synthetically so it does not time out.
+		 */
+		if (pasn_peer_msg_type == WMA_GENERIC_PASN_PEER_CREATE_RESPONSE) {
+			void *cookie = wma_get_generic_pasn_peer_create_ctx(wma);
+
+			if (cookie) {
+				struct osif_request *req = osif_request_get(cookie);
+
+				wma_set_generic_pasn_peer_create_ctx(wma, NULL);
+				if (req) {
+					*(QDF_STATUS *)osif_request_priv(req) =
+							QDF_STATUS_SUCCESS;
+					osif_request_complete(req);
+					osif_request_put(req);
+				}
+			}
+		}
 		wma_release_wakelock(&wma->wmi_cmd_rsp_wake_lock);
 		return QDF_STATUS_SUCCESS;
 	}
@@ -296,6 +325,28 @@ wma_pasn_handle_peer_create_conf(tp_wma_handle wma,
 
 	mode = wlan_vdev_mlme_get_opmode(vdev);
 	wlan_objmgr_vdev_release_ref(vdev, WLAN_LEGACY_WMA_ID);
+
+	if (req_msg_type == WMA_GENERIC_PASN_PEER_CREATE_RESPONSE) {
+		struct osif_request *request;
+		void *cookie;
+
+		cookie = wma_get_generic_pasn_peer_create_ctx(wma);
+		wma_set_generic_pasn_peer_create_ctx(wma, NULL);
+		if (!cookie) {
+			wma_err("No pending generic PASN peer create context");
+			return QDF_STATUS_E_NULL_VALUE;
+		}
+		request = osif_request_get(cookie);
+		if (!request) {
+			wma_err("osif_request already timed out");
+			return QDF_STATUS_E_NULL_VALUE;
+		}
+		/* status 0 = success, non-zero = error. Write into priv. */
+		*(QDF_STATUS *)osif_request_priv(request) = status;
+		osif_request_complete(request);
+		osif_request_put(request);
+		return QDF_STATUS_SUCCESS;
+	}
 
 	if (req_msg_type == WMA_PASN_PEER_CREATE_RESPONSE) {
 		/*
@@ -477,4 +528,22 @@ void wma_pasn_peer_delete_handler(struct wlan_objmgr_psoc *psoc,
 	wlan_nan_pasn_peer_handle_del_rsp(psoc, peer_mac, vdev_id);
 free:
 	qdf_mem_free(peer_del_resp);
+}
+
+void wma_set_generic_pasn_peer_create_ctx(tp_wma_handle wma, void *ctx)
+{
+	if (!wma) {
+		wma_err("wma handle is NULL");
+		return;
+	}
+	wma->generic_pasn_peer_create_ctx = ctx;
+}
+
+void *wma_get_generic_pasn_peer_create_ctx(tp_wma_handle wma)
+{
+	if (!wma) {
+		wma_err("wma handle is NULL");
+		return NULL;
+	}
+	return wma->generic_pasn_peer_create_ctx;
 }

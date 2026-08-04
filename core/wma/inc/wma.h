@@ -201,6 +201,18 @@
 /* Delete peer response for existing ranging peer */
 #define WMA_DELETE_STA_EXISTING_PASN_PEER_RSP 0x11
 
+/* Peer create response for generic PASN peer (pre-association security) */
+#define WMA_GENERIC_PASN_PEER_CREATE_RESPONSE 0x13
+
+/*
+ * Host-only WMI peer type for generic PASN peers. This value is never
+ * sent to firmware (firmware always gets WMI_PEER_TYPE_PASN). It is used
+ * internally so wma_get_obj_mgr_peer_type can assign WLAN_PEER_GENERIC_PASN
+ * without any shared mutable state, making concurrent RTT+generic PASN
+ * peer creates safe.
+ */
+#define WMA_PEER_TYPE_GENERIC_PASN 0x80
+
 #define WMA_QOS_NULL_TX_REQ 0x12
 #define WMA_QOS_NULL_TX_TIMEOUT 2000
 
@@ -1153,6 +1165,12 @@ typedef struct {
 	wma_get_tsf_timer_cb get_tsf_cb;
 	void *get_tsf_cb_ctx;
 #endif
+	/*
+	 * Context for generic PASN peer create initiated via add_station
+	 * cfg80211 op. Holds the osif_request cookie so that the HDD
+	 * caller thread can be unblocked once FW confirms peer creation.
+	 */
+	void *generic_pasn_peer_create_ctx;
 } t_wma_handle, *tp_wma_handle;
 
 /**

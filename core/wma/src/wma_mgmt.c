@@ -4229,10 +4229,11 @@ wma_check_and_process_rmf_frame(tp_wma_handle wma_handle,
 	uint8_t mgt_type, mgt_subtype;
 
 	iface = &(wma_handle->interfaces[vdev_id]);
+#if 0
 	if ((iface->type != WMI_VDEV_TYPE_NDI &&
 	     iface->type != WMI_VDEV_TYPE_NAN) && !iface->rmfEnabled)
 		return 0;
-
+#endif
 	/*
 	 * For NAN vdev operating in standard mode, broadcast/multicast
 	 * management frames are not BIP-protected. Skip RMF processing
@@ -4299,6 +4300,25 @@ static bool wma_is_pkt_drop_candidate(tp_wma_handle wma_handle,
 	}
 end:
 	return should_drop;
+}
+
+static int wma_check_sa_peer_pmf_status(tp_wma_handle wma_handle, uint8_t *peer_mac,
+					uint8_t *vdev_id) {
+	struct wlan_objmgr_peer *peer;
+	bool peer_supports_pmf;
+
+	peer = wlan_objmgr_get_peer(wma_handle->psoc,
+				    wlan_objmgr_pdev_get_pdev_id(wma_handle->pdev),
+				    peer_mac, WLAN_LEGACY_WMA_ID);
+	if (!peer)
+		return 0;
+
+	peer_supports_pmf = mlme_get_peer_pmf_status(peer);
+	*vdev_id = wlan_vdev_get_id(wlan_peer_get_vdev(peer));
+
+	wlan_objmgr_peer_release_ref(peer, WLAN_LEGACY_WMA_ID);
+
+	return peer_supports_pmf;
 }
 
 #define RATE_LIMIT 16
@@ -4476,6 +4496,13 @@ int wma_form_rx_packet(qdf_nbuf_t buf,
 								rx_pkt, buf);
 				if (status)
 					return status;
+			} else if (wma_check_sa_peer_pmf_status(wma_handle, wh->i_addr2, &vdev_id)) {
+				status = wma_check_and_process_rmf_frame(wma_handle,
+									 vdev_id, &wh,
+									 rx_pkt, buf);
+				if (status)
+					return status;
+									 
 			}
 		}
 	}

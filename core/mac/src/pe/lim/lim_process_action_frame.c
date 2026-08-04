@@ -2622,6 +2622,8 @@ void lim_process_action_frame_no_session(struct mac_context *mac, uint8_t *pBd)
 	default:
 		pe_info_rl("Unhandled action frame without session: %x",
 			   action_hdr->category);
+		QDF_TRACE_HEX_DUMP(QDF_MODULE_ID_PE, QDF_TRACE_LEVEL_DEBUG,
+				   (void *)mac_hdr, frame_len);
 		break;
 	}
 }

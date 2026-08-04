@@ -126,4 +126,21 @@ QDF_STATUS wma_nan_pasn_peer_remove(struct wlan_objmgr_psoc *psoc,
 void wma_pasn_peer_delete_handler(struct wlan_objmgr_psoc *psoc,
 				  uint8_t *peer_mac, uint8_t vdev_id,
 				  void *params);
+
+/**
+ * wma_set_generic_pasn_peer_create_ctx() - Store context for generic PASN
+ * peer create response signalling.
+ * @wma: WMA handle
+ * @ctx: osif_request cookie to be stored
+ */
+void wma_set_generic_pasn_peer_create_ctx(tp_wma_handle wma, void *ctx);
+
+/**
+ * wma_get_generic_pasn_peer_create_ctx() - Retrieve context for generic PASN
+ * peer create response signalling.
+ * @wma: WMA handle
+ *
+ * Return: stored osif_request cookie
+ */
+void *wma_get_generic_pasn_peer_create_ctx(tp_wma_handle wma);
 #endif

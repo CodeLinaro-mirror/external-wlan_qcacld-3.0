@@ -2207,11 +2207,13 @@ static int wma_get_obj_mgr_peer_type(tp_wma_handle wma, uint8_t vdev_id,
 	if (wma_peer_type == WMI_PEER_TYPE_TDLS)
 		return WLAN_PEER_TDLS;
 
+	if (wma_peer_type == WMA_PEER_TYPE_GENERIC_PASN)
+		return WLAN_PEER_GENERIC_PASN;
+
 	if (wma_peer_type == WMI_PEER_TYPE_PASN) {
 		if (wlan_vdev_mlme_get_opmode(vdev) == QDF_NAN_DISC_MODE)
 			return WLAN_PEER_NAN_PASN;
-		else
-			return WLAN_PEER_RTT_PASN;
+		return WLAN_PEER_RTT_PASN;
 	}
 
 	if (!qdf_mem_cmp(addr, peer_addr, QDF_MAC_ADDR_SIZE) ||
@@ -2542,6 +2544,7 @@ static int wma_peer_create_resp_notify(tp_wma_handle wma,
 	switch (req_msg_type) {
 	case WMA_PASN_PEER_CREATE_RESPONSE:
 	case WMA_NAN_PASN_PEER_CREATE_RESPONSE:
+	case WMA_GENERIC_PASN_PEER_CREATE_RESPONSE:
 		qdf_mem_free(rsp_data);
 		qdf_mem_free(req_msg);
 		wma_pasn_handle_peer_create_conf(wma, peer_mac, req_msg_type,
@@ -4744,7 +4747,8 @@ void wma_hold_req_timer(void *data)
 		qdf_mem_free(tgt_req->user_data);
 	} else if ((tgt_req->msg_type == WMA_PEER_CREATE_REQ) &&
 		   (tgt_req->type == WMA_PASN_PEER_CREATE_RESPONSE ||
-		    tgt_req->type == WMA_NAN_PASN_PEER_CREATE_RESPONSE)) {
+		    tgt_req->type == WMA_NAN_PASN_PEER_CREATE_RESPONSE ||
+		    tgt_req->type == WMA_GENERIC_PASN_PEER_CREATE_RESPONSE)) {
 		struct peer_create_rsp_params *peer_create_rsp;
 		struct qdf_mac_addr *peer_mac;
 

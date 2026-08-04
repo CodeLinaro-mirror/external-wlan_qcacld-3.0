@@ -231,6 +231,7 @@
 #include "wlan_hdd_tx_powerboost.h"
 #include "wlan_mlo_link_force.h"
 #include "wlan_action_oui_ucfg_api.h"
+#include "wma_pasn_peer_api.h"
 #include "wma_api.h"
 #include "wlan_hdd_cfg.h"
 #include "wlan_hdd_dcs.h"
@@ -29434,6 +29435,9 @@ void wlan_hdd_update_wiphy(struct hdd_context *hdd_ctx)
 #endif
 	wlan_hdd_set_nan_cap(hdd_ctx);
 	wlan_hdd_set_11bi_ext_feature(wiphy, hdd_ctx->psoc);
+#ifdef NL80211_EXT_FEATURE_PASN_PEER_FLAG
+	wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_PASN_PEER);
+#endif
 }
 
 /**
@@ -33694,6 +33698,51 @@ bool wlan_hdd_link_removal_is_in_progress(struct hdd_adapter *adapter)
 #endif
 
 /**
+ * wlan_hdd_del_generic_pasn_peer() - Delete a generic PASN peer.
+ *
+ * Called from del_station cfg80211 op for PASN generic peers.
+ * Returns -ENOENT if the peer does not exist.
+ *
+ * @hdd_ctx: HDD context
+ * @adapter: HDD adapter
+ * @mac: Peer MAC address
+ *
+ * Return: 0 on success, -ENOENT if peer not found, negative errno on failure.
+ */
+static int
+wlan_hdd_del_generic_pasn_peer(struct hdd_context *hdd_ctx,
+			       struct hdd_adapter *adapter,
+			       const uint8_t *mac)
+{
+	struct wlan_objmgr_peer *peer;
+	struct qdf_mac_addr peer_addr;
+	QDF_STATUS status;
+
+	peer = wlan_objmgr_get_peer_by_mac(hdd_ctx->psoc, (uint8_t *)mac,
+					   WLAN_OSIF_ID);
+	if (!peer) {
+		hdd_debug("PASN generic peer " QDF_MAC_ADDR_FMT " not found",
+			  QDF_MAC_ADDR_REF(mac));
+		return -ENOENT;
+	}
+	wlan_objmgr_peer_release_ref(peer, WLAN_OSIF_ID);
+
+	qdf_mem_copy(peer_addr.bytes, mac, QDF_MAC_ADDR_SIZE);
+
+	status = wma_pasn_peer_remove(hdd_ctx->psoc, &peer_addr,
+				      adapter->deflink->vdev_id, false);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		hdd_err("wma_pasn_peer_remove failed %d for " QDF_MAC_ADDR_FMT,
+			status, QDF_MAC_ADDR_REF(mac));
+		return qdf_status_to_os_return(status);
+	}
+
+	hdd_debug("generic PASN peer " QDF_MAC_ADDR_FMT " deleted",
+		  QDF_MAC_ADDR_REF(mac));
+	return 0;
+}
+
+/**
  * __wlan_hdd_cfg80211_del_station() - delete station v2
  * @wiphy: Pointer to wiphy
  * @dev: Underlying net device
@@ -33735,6 +33784,34 @@ int __wlan_hdd_cfg80211_del_station(struct wiphy *wiphy,
 
 	if (QDF_NDI_MODE == adapter->device_mode) {
 		return os_if_nan_process_del_sta(vdev_id, hdd_ctx->psoc, mac);
+	}
+
+	/*
+	 * Check for a generic PASN peer before the SAP/GO mode guard.
+	 * PASN generic peers live on STA-mode vdevs (pre-association) and
+	 * must be deleted regardless of the adapter mode.
+	 * - If the peer exists and is WLAN_PEER_GENERIC_PASN: delete it.
+	 * - If the peer does not exist on a STA vdev: return -ENOENT.
+	 */
+	if (!qdf_is_macaddr_broadcast((struct qdf_mac_addr *)mac) &&
+			(adapter->device_mode == QDF_STA_MODE ||
+			 adapter->device_mode == QDF_P2P_CLIENT_MODE)) {
+		struct wlan_objmgr_peer *peer;
+		enum wlan_peer_type peer_type;
+
+		peer = wlan_objmgr_get_peer_by_mac(hdd_ctx->psoc, mac,
+				WLAN_OSIF_ID);
+		if (!peer)
+			return -ENOENT;
+
+		peer_type = wlan_peer_get_peer_type(peer);
+		wlan_objmgr_peer_release_ref(peer, WLAN_OSIF_ID);
+
+		if (peer_type == WLAN_PEER_GENERIC_PASN)
+			return wlan_hdd_del_generic_pasn_peer(hdd_ctx, adapter,
+					mac);
+		/* Not a PASN generic peer on a STA vdev — nothing to do. */
+		return 0;
 	}
 
 	if (QDF_SAP_MODE != adapter->device_mode &&
@@ -33954,6 +34031,96 @@ uint8_t wlan_hdd_get_link_id(struct station_parameters *params)
 	return 255;
 }
 #endif
+
+/**
+ * wlan_hdd_add_generic_pasn_peer() - Create a generic PASN peer synchronously.
+ *
+ * Called from add_station cfg80211 op when the peer flags indicate a generic
+ * PASN pre-association peer (NL80211_STA_FLAG_PASN set).
+ * Returns -EALREADY if the peer already exists.
+ * Blocks the caller until FW confirms peer creation or times out.
+ *
+ * @hdd_ctx: HDD context
+ * @adapter: HDD adapter
+ * @mac: Peer MAC address
+ *
+ * Return: 0 on success, -EALREADY if peer exists, negative errno on failure.
+ */
+#define PASN_PEER_CREATE_TIMEOUT_MS 4000
+static int
+wlan_hdd_add_generic_pasn_peer(struct hdd_context *hdd_ctx,
+			       struct hdd_adapter *adapter,
+			       const uint8_t *mac)
+{
+	struct osif_request *request;
+	struct wlan_objmgr_peer *peer;
+	tp_wma_handle wma;
+	QDF_STATUS status;
+	QDF_STATUS peer_create_status;
+	int ret;
+	struct qdf_mac_addr peer_addr;
+	static const struct osif_request_params req_params = {
+		.priv_size = sizeof(QDF_STATUS),
+		.timeout_ms = PASN_PEER_CREATE_TIMEOUT_MS,
+	};
+
+	wma = cds_get_context(QDF_MODULE_ID_WMA);
+	if (!wma) {
+		hdd_err("WMA context is NULL");
+		return -EINVAL;
+	}
+
+	request = osif_request_alloc(&req_params);
+	if (!request) {
+		hdd_err("osif_request allocation failure");
+		return -ENOMEM;
+	}
+
+	/* If the peer already exists in objmgr, reject with EALREADY */
+	peer = wlan_objmgr_get_peer_by_mac(hdd_ctx->psoc, (uint8_t *)mac,
+					   WLAN_OSIF_ID);
+	if (peer) {
+		wlan_objmgr_peer_release_ref(peer, WLAN_OSIF_ID);
+		return -EALREADY;
+	}
+
+	qdf_mem_copy(peer_addr.bytes, mac, QDF_MAC_ADDR_SIZE);
+
+	wma_set_generic_pasn_peer_create_ctx(wma, osif_request_cookie(request));
+
+	status = wma_pasn_peer_create(hdd_ctx->psoc, &peer_addr,
+				      adapter->deflink->vdev_id,
+				      WMA_GENERIC_PASN_PEER_CREATE_RESPONSE);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		hdd_err("wma_pasn_peer_create failed %d", status);
+		wma_set_generic_pasn_peer_create_ctx(wma, NULL);
+		ret = qdf_status_to_os_return(status);
+		goto out;
+	}
+
+	ret = osif_request_wait_for_response(request);
+	if (ret) {
+		hdd_err("generic PASN peer create timed out for " QDF_MAC_ADDR_FMT,
+			QDF_MAC_ADDR_REF(mac));
+		wma_set_generic_pasn_peer_create_ctx(wma, NULL);
+		goto out;
+	}
+
+	peer_create_status = *(QDF_STATUS *)osif_request_priv(request);
+	if (QDF_IS_STATUS_ERROR(peer_create_status)) {
+		hdd_err("FW peer create failed for " QDF_MAC_ADDR_FMT,
+			QDF_MAC_ADDR_REF(mac));
+		ret = qdf_status_to_os_return(peer_create_status);
+		goto out;
+	}
+
+	hdd_debug("generic PASN peer " QDF_MAC_ADDR_FMT " created successfully",
+		  QDF_MAC_ADDR_REF(mac));
+out:
+	osif_request_put(request);
+	return ret;
+}
+
 /**
  * __wlan_hdd_cfg80211_add_station() - add station
  * @wiphy: Pointer to wiphy
@@ -33969,11 +34136,12 @@ static int __wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 					   struct station_parameters *params)
 {
 	int status = -EPERM;
-#ifdef FEATURE_WLAN_TDLS
 	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
 	struct hdd_context *hdd_ctx = wiphy_priv(wiphy);
 	u32 mask, set;
+#ifdef FEATURE_WLAN_TDLS
 	uint8_t link_id;
+#endif
 
 	hdd_enter();
 
@@ -33994,6 +34162,15 @@ static int __wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 
 	mask = params->sta_flags_mask;
 	set = params->sta_flags_set;
+
+#ifdef NL80211_EXT_FEATURE_PASN_PEER_FLAG
+	if (params->pasn_peer) {
+		status = wlan_hdd_add_generic_pasn_peer(hdd_ctx, adapter, mac);
+		goto out;
+	}
+#endif
+
+#ifdef FEATURE_WLAN_TDLS
 	link_id = wlan_hdd_get_link_id(params);
 	hdd_debug("mask 0x%x set 0x%x link_id %d " QDF_MAC_ADDR_FMT, mask, set,
 		  link_id, QDF_MAC_ADDR_REF(mac));
@@ -34005,7 +34182,7 @@ static int __wlan_hdd_cfg80211_add_station(struct wiphy *wiphy,
 		}
 	}
 #endif
-
+out:
 	hdd_exit();
 	return status;
 }
