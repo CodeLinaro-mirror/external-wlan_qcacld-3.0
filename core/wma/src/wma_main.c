@@ -101,6 +101,7 @@
 #include "cfg_ucfg_api.h"
 #include "init_cmd_api.h"
 #include "nan_ucfg_api.h"
+#include "wlan_nan_api.h"
 #include "wma_coex.h"
 #include "wma_twt.h"
 #include "target_if_vdev_mgr_rx_ops.h"
@@ -228,19 +229,61 @@ static uint8_t wma_get_number_of_peers_supported(tp_wma_handle wma)
  *
  * Return: Max number of tids supported
  */
-#if defined(CONFIG_HL_SUPPORT)
-static uint32_t wma_get_number_of_tids_supported(uint8_t no_of_peers_supported,
-						 uint8_t num_vdevs)
+static uint32_t wma_get_number_of_tids_supported_hl(uint8_t no_of_peers_supported)
 {
 	return 4 * no_of_peers_supported;
 }
-#else
-static uint32_t wma_get_number_of_tids_supported(uint8_t no_of_peers_supported,
-						 uint8_t num_vdevs)
+
+static uint32_t wma_get_number_of_tids_supported_ll(uint8_t no_of_peers_supported,
+						     uint8_t num_vdevs)
 {
 	return 2 * (no_of_peers_supported + num_vdevs + 2);
 }
+
+#ifdef WLAN_FEATURE_NAN
+static bool wma_num_peers_use_hl_path(struct wlan_objmgr_psoc *psoc)
+{
+	struct wlan_objmgr_vdev *vdev;
+	struct nan_vdev_priv_obj *nan_obj;
+	bool use_hl = false;
+
+	vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(psoc, QDF_NAN_DISC_MODE,
+							WLAN_LEGACY_WMA_ID);
+	if (!vdev)
+		vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(psoc,
+								QDF_NDI_MODE,
+								WLAN_LEGACY_WMA_ID);
+	if (!vdev)
+		return false;
+
+	nan_obj = nan_get_vdev_priv_obj(vdev);
+	use_hl = nan_obj && nan_obj->num_peer_migrated;
+	wma_debug("vdev_id %d num_peer_migrated %d use_hl %d",
+		  wlan_vdev_get_id(vdev),
+		  nan_obj ? nan_obj->num_peer_migrated : 0, use_hl);
+	wlan_objmgr_vdev_release_ref(vdev, WLAN_LEGACY_WMA_ID);
+
+	return use_hl;
+}
+#else
+static inline bool wma_num_peers_use_hl_path(struct wlan_objmgr_psoc *psoc)
+{
+	return false;
+}
 #endif
+
+static uint32_t wma_get_number_of_tids_supported(tp_wma_handle wma_handle,
+						 uint8_t no_of_peers_supported,
+						 uint8_t num_vdevs)
+{
+	bool use_hl = wma_num_peers_use_hl_path(wma_handle->psoc);
+
+	wma_debug("use_hl %d no_of_peers_supported %d num_vdevs %d",
+		  use_hl, no_of_peers_supported, num_vdevs);
+	if (use_hl)
+		return wma_get_number_of_tids_supported_hl(no_of_peers_supported);
+	return wma_get_number_of_tids_supported_ll(no_of_peers_supported, num_vdevs);
+}
 
 #if (defined(IPA_DISABLE_OVERRIDE)) && (!defined(IPA_OFFLOAD))
 static void wma_set_ipa_disable_config(
@@ -283,7 +326,7 @@ static void wma_update_num_peers_tids(t_wma_handle *wma_handle,
 	 * offload peers should be (number of vdevs + 1).
 	 */
 	tgt_cfg->num_tids =
-		wma_get_number_of_tids_supported(no_of_peers_supported,
+		wma_get_number_of_tids_supported(wma_handle, no_of_peers_supported,
 						 tgt_cfg->num_vdevs);
 }
 

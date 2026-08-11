@@ -92,6 +92,7 @@
 #include <target_if_spatial_reuse.h>
 #include "wlan_nan_api_i.h"
 #include "nan_ucfg_api.h"
+#include "wlan_nan_api.h"
 
 #if defined(WLAN_FEATURE_11BE_MLO)
 #include <wmi_unified_11be_api.h>
@@ -3209,16 +3210,55 @@ static const char *wma_get_status_str(uint32_t status)
 	}
 }
 
-#ifdef CONFIG_HL_SUPPORT
-static inline void wma_mgmt_unmap_buf(tp_wma_handle wma_handle, qdf_nbuf_t buf)
+static inline void wma_mgmt_unmap_buf_hl(tp_wma_handle wma_handle,
+					  qdf_nbuf_t buf)
 {
 }
-#else
-static inline void wma_mgmt_unmap_buf(tp_wma_handle wma_handle, qdf_nbuf_t buf)
+
+static inline void wma_mgmt_unmap_buf_ll(tp_wma_handle wma_handle,
+					  qdf_nbuf_t buf)
 {
 	qdf_nbuf_unmap_single(wma_handle->qdf_dev, buf, QDF_DMA_TO_DEVICE);
 }
+
+#ifdef WLAN_FEATURE_NAN
+static bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev)
+{
+	struct nan_vdev_priv_obj *nan_obj;
+	bool use_hl;
+
+	if (!vdev) {
+		wma_debug("null vdev, use_hl 0");
+		return false;
+	}
+
+	nan_obj = nan_get_vdev_priv_obj(vdev);
+	use_hl = nan_obj && nan_obj->num_peer_migrated;
+	wma_debug("vdev_id %d num_peer_migrated %d use_hl %d",
+		  wlan_vdev_get_id(vdev),
+		  nan_obj ? nan_obj->num_peer_migrated : 0, use_hl);
+
+	return use_hl;
+}
+#else
+static inline bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev)
+{
+	return false;
+}
 #endif
+
+static inline void wma_mgmt_unmap_buf(tp_wma_handle wma_handle,
+				       qdf_nbuf_t buf,
+				       struct wlan_objmgr_vdev *vdev)
+{
+	if (wma_mgmt_use_hl_path(vdev)) {
+		wma_debug("unmap buf via HL path");
+		wma_mgmt_unmap_buf_hl(wma_handle, buf);
+	} else {
+		wma_debug("unmap buf via LL path");
+		wma_mgmt_unmap_buf_ll(wma_handle, buf);
+	}
+}
 
 #if defined(CONNECTIVITY_PKTLOG) || !defined(REMOVE_PKT_LOG)
 /**
@@ -3335,6 +3375,7 @@ static int wma_process_mgmt_tx_completion(tp_wma_handle wma_handle,
 					  enum wmi_mlo_band_info band)
 {
 	struct wlan_objmgr_pdev *pdev;
+	struct wlan_objmgr_vdev *vdev;
 	qdf_nbuf_t buf = NULL;
 	QDF_STATUS ret;
 	struct wmi_mgmt_params mgmt_params = {};
@@ -3353,14 +3394,19 @@ static int wma_process_mgmt_tx_completion(tp_wma_handle wma_handle,
 
 	buf = mgmt_txrx_get_nbuf(pdev, desc_id);
 
-
-	if (buf)
-		wma_mgmt_unmap_buf(wma_handle, buf);
-
 	if (vdev_id == INVALID_VDEV_ID)
 		mgmt_params.vdev_id = mgmt_txrx_get_vdev_id(pdev, desc_id);
 	else
 		mgmt_params.vdev_id = vdev_id;
+
+	if (buf) {
+		vdev = wlan_objmgr_get_vdev_by_id_from_pdev(pdev,
+						mgmt_params.vdev_id,
+						WLAN_LEGACY_WMA_ID);
+		wma_mgmt_unmap_buf(wma_handle, buf, vdev);
+		if (vdev)
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_LEGACY_WMA_ID);
+	}
 
 	mgmt_params.peer_rssi = peer_rssi;
 	mgmt_params.band = band;
@@ -4907,6 +4953,9 @@ QDF_STATUS wma_mgmt_unified_cmd_send(struct wlan_objmgr_vdev *vdev,
 		return QDF_STATUS_E_INVAL;
 	}
 	mgmt_params->desc_id = desc_id;
+	mgmt_params->is_high_latency = wma_mgmt_use_hl_path(vdev);
+	wma_debug("desc_id %d is_high_latency %d", desc_id,
+		  mgmt_params->is_high_latency);
 
 	if (!vdev) {
 		wma_err("vdev ptr passed is NULL");
@@ -4940,7 +4989,6 @@ QDF_STATUS wma_mgmt_unified_cmd_send(struct wlan_objmgr_vdev *vdev,
 	return QDF_STATUS_SUCCESS;
 }
 
-#ifndef CONFIG_HL_SUPPORT
 void wma_mgmt_nbuf_unmap_cb(struct wlan_objmgr_pdev *pdev,
 			    qdf_nbuf_t buf)
 {
@@ -5000,7 +5048,6 @@ wma_update_edca_pifs_param(WMA_HANDLE handle,
 
 	return status;
 }
-#endif
 
 QDF_STATUS
 wma_update_bss_peer_phy_mode(struct wlan_channel *des_chan,

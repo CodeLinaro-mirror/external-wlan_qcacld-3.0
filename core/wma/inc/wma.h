@@ -1965,7 +1965,6 @@ QDF_STATUS wma_mgmt_unified_cmd_send(struct wlan_objmgr_vdev *vdev,
 				qdf_nbuf_t buf, uint32_t desc_id,
 				void *mgmt_tx_params);
 
-#ifndef CONFIG_HL_SUPPORT
 /**
  * wma_mgmt_nbuf_unmap_cb() - dma unmap for pending mgmt pkts
  * @pdev: objmgr pdev
@@ -1989,16 +1988,6 @@ void wma_mgmt_nbuf_unmap_cb(struct wlan_objmgr_pdev *pdev,
  */
 QDF_STATUS wma_mgmt_frame_fill_peer_cb(struct wlan_objmgr_peer *peer,
 				       qdf_nbuf_t buf);
-#else
-static inline void wma_mgmt_nbuf_unmap_cb(struct wlan_objmgr_pdev *pdev,
-					  qdf_nbuf_t buf)
-{}
-static inline QDF_STATUS wma_mgmt_frame_fill_peer_cb(struct wlan_objmgr_peer *peer,
-						     qdf_nbuf_t buf)
-{
-	return QDF_STATUS_SUCCESS;
-}
-#endif
 
 /**
  * wma_chan_info_event_handler() - chan info event handler
