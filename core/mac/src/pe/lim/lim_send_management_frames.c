@@ -3443,7 +3443,7 @@ static uint8_t lim_build_mme_ie(struct mac_context *mac_ctx,
 	auth_mode = wlan_crypto_get_param(pe_session->vdev,
 					  WLAN_CRYPTO_PARAM_AUTH_MODE);
 	if (auth_mode < 0 ||
-	    !QDF_HAS_PARAM(auth_mode, WLAN_CRYPTO_AUTH_8021X))
+	    !QDF_HAS_PARAM(auth_mode, WLAN_CRYPTO_AUTH_8021X_IN_AUTH))
 		return 0;
 
 	status = wlan_mlme_get_kck(pe_session->vdev, kck, &kck_len,
