@@ -394,6 +394,9 @@ static int __wlan_hdd_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
 	sub_type = WLAN_HDD_GET_SUBTYPE_FRM_FC(buf[0]);
 	hdd_debug("vdev_id %d, type %d, sub_type %d",
 		  link_info->vdev_id, type, sub_type);
+	hdd_debug("TX mgmt frame from userspace, len %zu", len);
+	qdf_trace_hex_dump(QDF_MODULE_ID_HDD, QDF_TRACE_LEVEL_DEBUG,
+			    (uint8_t *)buf, len);
 
 	/* When frame to be transmitted is auth mgmt, then trigger
 	 * sme_send_mgmt_tx to send auth frame without need for policy manager.

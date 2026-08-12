@@ -1950,6 +1950,11 @@ static QDF_STATUS p2p_execute_tx_action_frame(
 	 */
 	p2p_populate_mac_header(tx_ctx);
 
+	p2p_debug("TX mgmt frame after mac header population, len %d",
+		  tx_ctx->buf_len);
+	qdf_trace_hex_dump(QDF_MODULE_ID_P2P, QDF_TRACE_LEVEL_DEBUG,
+			    (uint8_t *)tx_ctx->buf, tx_ctx->buf_len);
+
 	if ((noa_len > 0) && p2p_ie
 		&& (noa_len < (P2P_MAX_NOA_ATTR_LEN +
 				P2P_IE_HEADER_LEN))) {
