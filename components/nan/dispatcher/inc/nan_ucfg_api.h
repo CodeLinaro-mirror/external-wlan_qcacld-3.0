@@ -612,6 +612,21 @@ QDF_STATUS ucfg_nan_send_delete_pasn_peer(struct wlan_objmgr_psoc *psoc,
 					  struct qdf_mac_addr *peer_mac_addr);
 
 /**
+ * ucfg_nan_mark_peer_migrated() - record that a NAN peer has migrated from
+ * the NAN Discovery vdev to an NDI vdev
+ * @psoc: pointer to psoc object
+ * @nan_vdev_id: NAN Discovery vdev id the peer migrated from
+ * @peer_mac_addr: peer mac address
+ * @ndi_vdev_id: NDI vdev id the peer migrated to
+ *
+ * Return: QDF status
+ */
+QDF_STATUS ucfg_nan_mark_peer_migrated(struct wlan_objmgr_psoc *psoc,
+				       uint8_t nan_vdev_id,
+				       struct qdf_mac_addr *peer_mac_addr,
+				       uint8_t ndi_vdev_id);
+
+/**
  * ucfg_nan_get_prefer_nan_chan_for_p2p() - get value of prefer NAN social
  * channels for P2P
  * @psoc: pointer to psoc object
@@ -936,6 +951,15 @@ ucfg_nan_send_pasn_peer_create_cmd(struct wlan_objmgr_psoc *psoc,
 static inline QDF_STATUS
 ucfg_nan_send_delete_pasn_peer(struct wlan_objmgr_psoc *psoc, uint8_t vdev_id,
 			       struct qdf_mac_addr *peer_mac_addr)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+
+static inline QDF_STATUS
+ucfg_nan_mark_peer_migrated(struct wlan_objmgr_psoc *psoc,
+			    uint8_t nan_vdev_id,
+			    struct qdf_mac_addr *peer_mac_addr,
+			    uint8_t ndi_vdev_id)
 {
 	return QDF_STATUS_E_NOSUPPORT;
 }

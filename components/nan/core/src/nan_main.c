@@ -129,7 +129,7 @@ void nan_update_pasn_peer_count(struct wlan_objmgr_vdev *vdev,
  *
  * Return: QDF status
  */
-static QDF_STATUS
+QDF_STATUS
 nan_add_peer_in_migrated_addr_list(struct wlan_objmgr_psoc *psoc,
 				   uint8_t vdev_id,
 				   struct qdf_mac_addr *peer_mac_addr)
@@ -354,7 +354,7 @@ ref_rel:
  *
  * Return: QDF status
  */
-static QDF_STATUS
+QDF_STATUS
 nan_set_ndi_vdev_id_for_migrated_peer(struct wlan_objmgr_psoc *psoc,
 				      struct qdf_mac_addr *peer_mac_addr,
 				      uint8_t ndi_vdev_id)

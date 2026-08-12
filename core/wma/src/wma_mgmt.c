@@ -4947,15 +4947,30 @@ QDF_STATUS wma_mgmt_unified_cmd_send(struct wlan_objmgr_vdev *vdev,
 	struct wmi_mgmt_params *mgmt_params =
 			(struct wmi_mgmt_params *)mgmt_tx_params;
 	void *soc = cds_get_context(QDF_MODULE_ID_SOC);
+	struct wlan_objmgr_vdev *nan_vdev;
 
 	if (!mgmt_params) {
 		wma_err("mgmt_params ptr passed is NULL");
 		return QDF_STATUS_E_INVAL;
 	}
+
+	wma_handle = cds_get_context(QDF_MODULE_ID_WMA);
+	if (!wma_handle) {
+		wma_err("wma_handle ptr passed is NULL");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	nan_vdev = wlan_objmgr_get_vdev_by_id_from_psoc(wma_handle->psoc, mgmt_params->vdev_id, WLAN_NAN_ID);
+	if (!nan_vdev) {
+		nan_err("Failed to get nan vdev");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
 	mgmt_params->desc_id = desc_id;
-	mgmt_params->is_high_latency = wma_mgmt_use_hl_path(vdev);
+	mgmt_params->is_high_latency = wma_mgmt_use_hl_path(nan_vdev);
 	wma_debug("desc_id %d is_high_latency %d", desc_id,
 		  mgmt_params->is_high_latency);
+	wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
 
 	if (!vdev) {
 		wma_err("vdev ptr passed is NULL");

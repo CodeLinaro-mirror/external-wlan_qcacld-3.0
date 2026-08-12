@@ -4462,6 +4462,12 @@ int os_if_nan_ndi_peer_create(uint8_t vdev_id,
 				 status);
 			return qdf_status_to_os_return(status);
 		}
+
+		status = ucfg_nan_mark_peer_migrated(psoc, nmi_vdev_id,
+						     peer_mac, vdev_id);
+		if (QDF_IS_STATUS_ERROR(status))
+			osif_err("Failed to record peer migration for " QDF_MAC_ADDR_FMT,
+				 QDF_MAC_ADDR_REF(peer_mac->bytes));
 	}
 
 	status = ucfg_nan_ndi_peer_create(psoc, vdev_id, peer_mac);

@@ -433,6 +433,33 @@ bool nan_is_peer_exist_for_opmode(struct wlan_objmgr_psoc *psoc,
 				  enum QDF_OPMODE opmode);
 
 /**
+ * nan_add_peer_in_migrated_addr_list() - add peer address in the migrated list
+ * @psoc: pointer to psoc object
+ * @vdev_id: VDEV ID
+ * @peer_mac_addr: peer mac address
+ *
+ * Return: QDF status
+ */
+QDF_STATUS
+nan_add_peer_in_migrated_addr_list(struct wlan_objmgr_psoc *psoc,
+				   uint8_t vdev_id,
+				   struct qdf_mac_addr *peer_mac_addr);
+
+/**
+ * nan_set_ndi_vdev_id_for_migrated_peer() - This API caches NDI VDEV ID in
+ * NAN peer private object
+ * @psoc: pointer to psoc object
+ * @peer_mac_addr: peer mac address
+ * @ndi_vdev_id: NDI VDEV ID
+ *
+ * Return: QDF status
+ */
+QDF_STATUS
+nan_set_ndi_vdev_id_for_migrated_peer(struct wlan_objmgr_psoc *psoc,
+				      struct qdf_mac_addr *peer_mac_addr,
+				      uint8_t ndi_vdev_id);
+
+/**
  * nan_update_pasn_peer_count() - Increment or Decrement pasn peer count
  * @vdev: Pointer to vdev object
  * @is_increment: flag to indicate if peer count needs to be incremented

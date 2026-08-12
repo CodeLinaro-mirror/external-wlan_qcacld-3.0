@@ -1905,6 +1905,28 @@ end:
 	return status;
 }
 
+QDF_STATUS ucfg_nan_mark_peer_migrated(struct wlan_objmgr_psoc *psoc,
+				       uint8_t nan_vdev_id,
+				       struct qdf_mac_addr *peer_mac_addr,
+				       uint8_t ndi_vdev_id)
+{
+	QDF_STATUS status;
+
+	status = nan_add_peer_in_migrated_addr_list(psoc, nan_vdev_id,
+						    peer_mac_addr);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		nan_err("fail to add peer addr in migrated list");
+		return status;
+	}
+
+	status = nan_set_ndi_vdev_id_for_migrated_peer(psoc, peer_mac_addr,
+						       ndi_vdev_id);
+	if (QDF_IS_STATUS_ERROR(status))
+		nan_err("fail to add ndi vdev id in NAN peer");
+
+	return status;
+}
+
 bool ucfg_nan_get_prefer_nan_chan_for_p2p(struct wlan_objmgr_psoc *psoc)
 {
 	return cfg_nan_get_prefer_nan_chan_for_p2p(psoc);
