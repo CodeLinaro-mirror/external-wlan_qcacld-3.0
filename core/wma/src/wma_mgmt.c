@@ -3222,18 +3222,24 @@ static inline void wma_mgmt_unmap_buf_ll(tp_wma_handle wma_handle,
 }
 
 #ifdef WLAN_FEATURE_NAN
-static bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev)
+static bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev, qdf_nbuf_t buf)
 {
 	struct nan_vdev_priv_obj *nan_obj;
 	bool use_hl;
+	struct ieee80211_frame *wh;
 
-	if (!vdev) {
+	if (!vdev || !buf) {
 		wma_debug("null vdev, use_hl 0");
 		return false;
 	}
 
 	nan_obj = nan_get_vdev_priv_obj(vdev);
-	use_hl = nan_obj && nan_obj->num_peer_migrated;
+	if (!nan_obj || !nan_obj->num_peer_migrated)
+		return false;
+
+	wh = (struct ieee80211_frame *)qdf_nbuf_data(buf);
+
+	use_hl = !!(wh->i_fc[1] & IEEE80211_FC1_WEP);
 	wma_debug("vdev_id %d num_peer_migrated %d use_hl %d",
 		  wlan_vdev_get_id(vdev),
 		  nan_obj ? nan_obj->num_peer_migrated : 0, use_hl);
@@ -3241,7 +3247,7 @@ static bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev)
 	return use_hl;
 }
 #else
-static inline bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev)
+static inline bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev, qdf_nbuf_t buf)
 {
 	return false;
 }
@@ -3251,7 +3257,7 @@ static inline void wma_mgmt_unmap_buf(tp_wma_handle wma_handle,
 				       qdf_nbuf_t buf,
 				       struct wlan_objmgr_vdev *vdev)
 {
-	if (wma_mgmt_use_hl_path(vdev)) {
+	if (wma_mgmt_use_hl_path(vdev, buf)) {
 		wma_debug("unmap buf via HL path");
 		wma_mgmt_unmap_buf_hl(wma_handle, buf);
 	} else {
@@ -4967,7 +4973,7 @@ QDF_STATUS wma_mgmt_unified_cmd_send(struct wlan_objmgr_vdev *vdev,
 	}
 
 	mgmt_params->desc_id = desc_id;
-	mgmt_params->is_high_latency = wma_mgmt_use_hl_path(nan_vdev);
+	mgmt_params->is_high_latency = wma_mgmt_use_hl_path(nan_vdev, buf);
 	wma_debug("desc_id %d is_high_latency %d", desc_id,
 		  mgmt_params->is_high_latency);
 	wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
