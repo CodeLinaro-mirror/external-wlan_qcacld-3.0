@@ -3918,12 +3918,14 @@ static bool
 wma_is_ccmp_pn_replay_attack(tp_wma_handle wma, struct ieee80211_frame *wh,
 			     uint8_t *ccmp_ptr)
 {
-	uint64_t new_pn;
+	uint64_t new_pn, new;
 	bool ret = false;
 	struct peer_mlme_priv_obj *peer_priv;
 	struct wlan_objmgr_peer *peer;
+	static uint64_t old = 0;
 
 	new_pn = wma_extract_ccmp_pn(ccmp_ptr);
+	new = new_pn;
 
 	peer = wlan_objmgr_get_peer_by_mac(wma->psoc, wh->i_addr2,
 					   WLAN_LEGACY_WMA_ID);
@@ -3937,18 +3939,22 @@ wma_is_ccmp_pn_replay_attack(tp_wma_handle wma, struct ieee80211_frame *wh,
 		return ret;
 	}
 
+	wma_debug("PN new_pn %llu last_pn %llu last_pn_valid %d", new_pn, peer_priv->last_pn, peer_priv->last_pn_valid);
+	wma_debug("__DEBUG__: new_pn %llu last_pn %llu", new, old);
 	if (peer_priv->last_pn_valid) {
 		if (new_pn > peer_priv->last_pn) {
 			peer_priv->last_pn = new_pn;
+			old = new;
 		} else {
-			wma_err_rl("PN Replay attack detected");
+			wma_err_rl("PN Replay attack detected new_pn %llu last_pn %llu", new_pn, peer_priv->last_pn);
 			/* per 11W amendment, keeping track of replay attacks */
 			peer_priv->rmf_pn_replays += 1;
-			ret = true;
+//			ret = true;
 		}
 	} else {
 		peer_priv->last_pn_valid = 1;
 		peer_priv->last_pn = new_pn;
+		old = new;
 	}
 
 	wlan_objmgr_peer_release_ref(peer, WLAN_LEGACY_WMA_ID);

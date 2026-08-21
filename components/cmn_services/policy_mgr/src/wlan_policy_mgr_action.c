@@ -2709,7 +2709,6 @@ policy_mgr_nan_sap_post_enable_conc_check(struct wlan_objmgr_psoc *psoc)
 		}
 	}
 		 */
-	policy_mgr_err("akodukul - Removing SCC for SAP+NAN Concurrency  ");
 end:
 	pm_ctx->sta_ap_intf_check_work_info->nan_force_scc_in_progress = false;
 

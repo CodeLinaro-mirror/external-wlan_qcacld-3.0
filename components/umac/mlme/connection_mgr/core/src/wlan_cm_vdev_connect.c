@@ -888,7 +888,6 @@ void cm_connect_info(struct wlan_objmgr_vdev *vdev, bool connect_success,
 			(conn_stats.result_code ? "yes" : "no"));
 	cm_print_mlo_info(vdev);
 	mlme_nofl_debug("+---------CONNECTION INFO END------------+");
-	mlme_nofl_debug("+---------akodukul------------+");
 
 	WLAN_HOST_DIAG_EVENT_REPORT(&conn_stats, EVENT_WLAN_CONN_STATS_V2);
 
