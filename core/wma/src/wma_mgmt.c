@@ -3255,9 +3255,9 @@ static inline bool wma_mgmt_use_hl_path(struct wlan_objmgr_vdev *vdev, qdf_nbuf_
 
 static inline void wma_mgmt_unmap_buf(tp_wma_handle wma_handle,
 				       qdf_nbuf_t buf,
-				       struct wlan_objmgr_vdev *vdev)
+				       uint32_t desc_id)
 {
-	if (wma_mgmt_use_hl_path(vdev, buf)) {
+	if (wma_handle->mgmt_tx_is_hl[desc_id]) {
 		wma_debug("unmap buf via HL path");
 		wma_mgmt_unmap_buf_hl(wma_handle, buf);
 	} else {
@@ -3381,7 +3381,6 @@ static int wma_process_mgmt_tx_completion(tp_wma_handle wma_handle,
 					  enum wmi_mlo_band_info band)
 {
 	struct wlan_objmgr_pdev *pdev;
-	struct wlan_objmgr_vdev *vdev;
 	qdf_nbuf_t buf = NULL;
 	QDF_STATUS ret;
 	struct wmi_mgmt_params mgmt_params = {};
@@ -3405,14 +3404,8 @@ static int wma_process_mgmt_tx_completion(tp_wma_handle wma_handle,
 	else
 		mgmt_params.vdev_id = vdev_id;
 
-	if (buf) {
-		vdev = wlan_objmgr_get_vdev_by_id_from_pdev(pdev,
-						mgmt_params.vdev_id,
-						WLAN_LEGACY_WMA_ID);
-		wma_mgmt_unmap_buf(wma_handle, buf, vdev);
-		if (vdev)
-			wlan_objmgr_vdev_release_ref(vdev, WLAN_LEGACY_WMA_ID);
-	}
+	if (buf && desc_id < MGMT_DESC_POOL_MAX)
+		wma_mgmt_unmap_buf(wma_handle, buf, desc_id);
 
 	mgmt_params.peer_rssi = peer_rssi;
 	mgmt_params.band = band;
@@ -4986,6 +4979,9 @@ QDF_STATUS wma_mgmt_unified_cmd_send(struct wlan_objmgr_vdev *vdev,
 	wma_handle = cds_get_context(QDF_MODULE_ID_WMA);
 	if (!wma_handle)
 		return QDF_STATUS_E_INVAL;
+
+	if (desc_id < MGMT_DESC_POOL_MAX)
+		wma_handle->mgmt_tx_is_hl[desc_id] = mgmt_params->is_high_latency;
 
 	if (wmi_service_enabled(wma_handle->wmi_handle,
 				   wmi_service_mgmt_tx_wmi)) {

@@ -1171,6 +1171,15 @@ typedef struct {
 	 * caller thread can be unblocked once FW confirms peer creation.
 	 */
 	void *generic_pasn_peer_create_ctx;
+      /*
+       * HL/LL dispatch decision made in wma_mgmt_unified_cmd_send() at tx
+       * submit, keyed by mgmt desc_id. wma_mgmt_unmap_buf() at tx
+       * completion reads this back instead of recomputing from
+       * NAN/vdev state, which can change across the in-flight window of
+       * the frame and otherwise map/unmap could disagree.
+       */
+      bool mgmt_tx_is_hl[MGMT_DESC_POOL_MAX];
+
 } t_wma_handle, *tp_wma_handle;
 
 /**
