@@ -35,6 +35,6 @@
 #define QWLAN_VERSION_EXTRA            "S"
 #define QWLAN_VERSION_BUILD            161
 
-#define QWLAN_VERSIONSTR               "5.2.1.161S"
+#define QWLAN_VERSIONSTR               "5.2.1.161S_11bi"
 
 #endif /* QWLAN_VERSION_H */
