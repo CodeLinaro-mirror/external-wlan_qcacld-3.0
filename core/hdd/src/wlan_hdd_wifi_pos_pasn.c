@@ -44,7 +44,10 @@
 #include "wlan_p2p_api.h"
 #include "wlan_policy_mgr_api.h"
 #include "wlan_mlme_ucfg_api.h"
+#include "wlan_nan_api.h"
 #include "scheduler_api.h"
+
+#define RTT_INVALID_VDEV_ID 0xff
 
 const struct nla_policy
 wifi_pos_pasn_auth_status_policy[QCA_WLAN_VENDOR_ATTR_MAX + 1] = {
@@ -883,6 +886,88 @@ static void wlan_hdd_pmsr_release_rand_mac(struct wlan_objmgr_psoc *psoc,
 	pd_adapter->pmsr_req.rand_mac_registered = false;
 }
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+static inline struct hdd_adapter *
+wlan_hdd_pmsr_get_req_adapter(struct hdd_context *hdd_ctx,
+			       struct hdd_adapter *nan_adapter,
+			       struct cfg80211_pmsr_request *req)
+{
+	if (req->n_peers > 0 &&
+	    req->peers[0].ftm.request_type == NL80211_PMSR_FTM_REQ_TYPE_NAN)
+		return nan_adapter;
+	return hdd_get_adapter(hdd_ctx, QDF_PD_MODE);
+}
+
+static void
+wlan_hdd_pmsr_nan_cache_cookies(struct hdd_context *hdd_ctx,
+				struct cfg80211_pmsr_request *req)
+{
+	struct wlan_objmgr_vdev *nan_vdev;
+	uint32_t i;
+
+	nan_vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(
+					hdd_ctx->psoc, QDF_NAN_DISC_MODE,
+					WLAN_WIFI_POS_OSIF_ID);
+	if (!nan_vdev) {
+		wifi_pos_err("No NAN disc vdev for ranging cookie cache");
+		return;
+	}
+
+	nan_cache_ranging_cookie(nan_vdev, req->cookie, req->nl_portid);
+
+	for (i = 0; i < req->n_peers; i++)
+		nan_cache_ranging_peer(nan_vdev,
+				       (struct qdf_mac_addr *)req->peers[i].addr,
+				       req->cookie);
+
+	wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_WIFI_POS_OSIF_ID);
+}
+
+static void
+wlan_update_nan_ranging_params(
+			const struct cfg80211_pmsr_ftm_request_peer *ftm,
+			struct wmi_rtt_peer_meas_req_peer_params *rtt_req)
+{
+	rtt_req->nan_request =
+		(ftm->request_type == NL80211_PMSR_FTM_REQ_TYPE_NAN);
+}
+
+static bool
+wlan_hdd_pmsr_is_nan_ranging(struct wireless_dev *wdev,
+			      struct cfg80211_pmsr_request *req)
+{
+	return wdev->iftype == NL80211_IFTYPE_NAN &&
+	       req->n_peers > 0 &&
+	       req->peers[0].ftm.request_type == NL80211_PMSR_FTM_REQ_TYPE_NAN;
+}
+#else
+static inline struct hdd_adapter *
+wlan_hdd_pmsr_get_req_adapter(struct hdd_context *hdd_ctx,
+			       struct hdd_adapter *nan_adapter,
+			       struct cfg80211_pmsr_request *req)
+{
+	return hdd_get_adapter(hdd_ctx, QDF_PD_MODE);
+}
+
+static inline void
+wlan_hdd_pmsr_nan_cache_cookies(struct hdd_context *hdd_ctx,
+				struct cfg80211_pmsr_request *req)
+{}
+
+static inline void
+wlan_update_nan_ranging_params(
+			const struct cfg80211_pmsr_ftm_request_peer *ftm,
+			struct wmi_rtt_peer_meas_req_peer_params *rtt_req)
+{}
+
+static inline bool
+wlan_hdd_pmsr_is_nan_ranging(struct wireless_dev *wdev,
+			      struct cfg80211_pmsr_request *req)
+{
+	return false;
+}
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
+
 /**
  * __wlan_hdd_cfg80211_start_pmsr() - Start peer measurement request (inner)
  * @wiphy: Pointer to wiphy
@@ -890,6 +975,7 @@ static void wlan_hdd_pmsr_release_rand_mac(struct wlan_objmgr_psoc *psoc,
  * @req: PMSR request from cfg80211
  *
  * Builds WMI_RTT_PEER_MEAS_REQ_CMDID and posts it to the scheduler thread.
+ * Handles both PD (NL80211_PMSR_FTM_REQ_TYPE_PD) and NAN ranging requests.
  *
  * Return: 0 on success, negative errno on failure
  */
@@ -897,74 +983,103 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 					  struct wireless_dev *wdev,
 					  struct cfg80211_pmsr_request *req)
 {
-	struct net_device *dev = wdev->netdev;
-	struct hdd_adapter *adapter = WLAN_HDD_GET_PRIV_PTR(dev);
-	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
+	struct net_device *dev;
+	struct hdd_adapter *adapter;
+	struct hdd_context *hdd_ctx = wiphy_priv(wiphy);
 	struct hdd_adapter *pd_adapter = NULL;
 	struct wmi_rtt_peer_meas_req_cmd_params *params;
 	struct wifi_pos_rtt_meas_req_msg *rtt_msg;
 	struct scheduler_msg msg = {0};
-	struct wlan_objmgr_vdev *vdev;
+	struct wlan_objmgr_vdev *nan_vdev;
 	u32 n_peers = req->n_peers;
 	u32 i;
 	int ret;
+	uint8_t vdev_id = RTT_INVALID_VDEV_ID;
 	QDF_STATUS status;
 
 	ret = wlan_hdd_validate_context(hdd_ctx);
 	if (ret)
 		return ret;
 
-	if (!adapter->deflink)
-		return -EINVAL;
-
 	if (policy_mgr_get_connection_count_with_mlo(hdd_ctx->psoc) > 1) {
 		wifi_pos_err("PMSR not allowed when concurrency exists");
 		return -EAGAIN;
 	}
 
-	vdev = wlan_objmgr_get_vdev_by_id_from_psoc(hdd_ctx->psoc,
-						    adapter->deflink->vdev_id,
-						    WLAN_WIFI_POS_OSIF_ID);
-	if (vdev) {
-		if (ucfg_mlme_is_chan_switch_in_progress(vdev)) {
-			wifi_pos_err("channel switch is in progress");
-			wlan_objmgr_vdev_release_ref(
-				vdev, WLAN_WIFI_POS_OSIF_ID);
-			return -EAGAIN;
+	if (req->peers[0].ftm.request_type == NL80211_PMSR_FTM_REQ_TYPE_PD) {
+		dev = wdev->netdev;
+		adapter = WLAN_HDD_GET_PRIV_PTR(dev);
+		if (!adapter->deflink)
+			return -EINVAL;
+
+		if (adapter->deflink) {
+			struct wlan_objmgr_vdev *vdev;
+
+			vdev = wlan_objmgr_get_vdev_by_id_from_psoc(
+					hdd_ctx->psoc,
+					adapter->deflink->vdev_id,
+					WLAN_WIFI_POS_OSIF_ID);
+			if (vdev) {
+				if (ucfg_mlme_is_chan_switch_in_progress(vdev)) {
+					wifi_pos_err("channel switch is in progress");
+					wlan_objmgr_vdev_release_ref(
+						vdev, WLAN_WIFI_POS_OSIF_ID);
+					return -EAGAIN;
+				}
+				wlan_objmgr_vdev_release_ref(vdev,
+						WLAN_WIFI_POS_OSIF_ID);
+			}
 		}
-		wlan_objmgr_vdev_release_ref(vdev,
-					     WLAN_WIFI_POS_OSIF_ID);
+		vdev_id = adapter->deflink->vdev_id;
+		pd_adapter = wlan_hdd_pmsr_get_req_adapter(hdd_ctx, adapter,
+							   req);
+		if (!pd_adapter) {
+			wifi_pos_err("No adapter found for PMSR request");
+			return -EINVAL;
+		}
+
+		pd_adapter->pmsr_req.cookie = req->cookie;
+		pd_adapter->pmsr_req.vdev_id = vdev_id;
+		pd_adapter->pmsr_req.nl_port_id = req->nl_portid;
+		pd_adapter->pmsr_req.req_id = (u32)(req->cookie & 0xFFFFFFFF);
+	} else if (req->peers[0].ftm.request_type ==
+		   NL80211_PMSR_FTM_REQ_TYPE_NAN) {
+		nan_vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(
+				hdd_ctx->psoc, QDF_NAN_DISC_MODE, WLAN_NAN_ID);
+		if (!nan_vdev) {
+			wifi_pos_err("nan vdev not found");
+			return -EINVAL;
+		}
+		vdev_id = wlan_vdev_get_id(nan_vdev);
+		wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
+		wlan_hdd_pmsr_nan_cache_cookies(hdd_ctx, req);
+	} else {
+		wifi_pos_debug("ranging not supported for type %d",
+				req->peers[0].ftm.request_type);
 	}
 
 	if (!n_peers)
 		return -EINVAL;
 
-	pd_adapter = hdd_get_adapter(hdd_ctx, QDF_PD_MODE);
-	if (!pd_adapter)
-		return -EINVAL;
-
-	pd_adapter->pmsr_req.cookie = req->cookie;
-	pd_adapter->pmsr_req.vdev_id = adapter->deflink->vdev_id;
-	pd_adapter->pmsr_req.nl_port_id = req->nl_portid;
-	pd_adapter->pmsr_req.req_id = (u32)(req->cookie & 0xFFFFFFFF);
-
 	params = qdf_mem_malloc(sizeof(*params));
 	if (!params) {
-		qdf_mem_zero(&pd_adapter->pmsr_req,
-			     sizeof(pd_adapter->pmsr_req));
+		if (pd_adapter)
+			qdf_mem_zero(&pd_adapter->pmsr_req,
+				     sizeof(pd_adapter->pmsr_req));
 		return -ENOMEM;
 	}
 
 	params->peers = qdf_mem_malloc(n_peers * sizeof(*params->peers));
 	if (!params->peers) {
 		qdf_mem_free(params);
-		qdf_mem_zero(&pd_adapter->pmsr_req,
-			     sizeof(pd_adapter->pmsr_req));
+		if (pd_adapter)
+			qdf_mem_zero(&pd_adapter->pmsr_req,
+				     sizeof(pd_adapter->pmsr_req));
 		return -ENOMEM;
 	}
 
 	params->req_id = (u32)(req->cookie & 0xFFFFFFFF);
-	params->vdev_id = adapter->deflink->vdev_id;
+	params->vdev_id = vdev_id;
 	params->timeout = 0; /* no timeout */
 	params->n_peers = n_peers;
 
@@ -1021,9 +1136,10 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 		p->max_time_between_measurements =
 			ftm->max_time_between_measurements;
 
-		p->report_ap_tsf = 0;
+		p->report_ap_tsf = peer->report_ap_tsf;
 		p->pd_request =
 			(ftm->request_type == NL80211_PMSR_FTM_REQ_TYPE_PD);
+		wlan_update_nan_ranging_params(ftm, p);
 
 		p->ftm_requested = ftm->requested;
 		p->asap_mode = ftm->asap;
@@ -1062,9 +1178,9 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 			       p->aw_duration, p->suppress_range_results);
 	}
 
-	if (params->mac_addr_randomization) {
+	if (pd_adapter && params->mac_addr_randomization) {
 		status = wlan_p2p_add_protected_random_mac(
-				hdd_ctx->psoc, adapter->deflink->vdev_id,
+				hdd_ctx->psoc, vdev_id,
 				params->random_mac_addr,
 				params->peers[0].ch_freq,
 				WIFI_POS_PMSR_RAND_MAC_COOKIE);
@@ -1080,9 +1196,12 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 	if (!rtt_msg) {
 		qdf_mem_free(params->peers);
 		qdf_mem_free(params);
-		wlan_hdd_pmsr_release_rand_mac(hdd_ctx->psoc, pd_adapter);
-		qdf_mem_zero(&pd_adapter->pmsr_req,
-			     sizeof(pd_adapter->pmsr_req));
+		if (pd_adapter) {
+			wlan_hdd_pmsr_release_rand_mac(hdd_ctx->psoc,
+						       pd_adapter);
+			qdf_mem_zero(&pd_adapter->pmsr_req,
+				     sizeof(pd_adapter->pmsr_req));
+		}
 		return -ENOMEM;
 	}
 
@@ -1098,21 +1217,26 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 	if (QDF_IS_STATUS_ERROR(status)) {
 		hdd_err("Failed to post RTT peer meas req msg: %d", status);
 		wlan_hdd_flush_rtt_meas_req_msg(&msg);
-		wlan_hdd_pmsr_release_rand_mac(hdd_ctx->psoc, pd_adapter);
-		qdf_mem_zero(&pd_adapter->pmsr_req,
-			     sizeof(pd_adapter->pmsr_req));
+		if (pd_adapter) {
+			wlan_hdd_pmsr_release_rand_mac(hdd_ctx->psoc,
+						       pd_adapter);
+			qdf_mem_zero(&pd_adapter->pmsr_req,
+				     sizeof(pd_adapter->pmsr_req));
+		}
 		return qdf_status_to_os_return(status);
 	}
 
 	/* Mark valid only after the request was accepted for posting */
-	pd_adapter->pmsr_req.is_valid = true;
+	if (pd_adapter)
+		pd_adapter->pmsr_req.is_valid = true;
 
 	return 0;
 
 free_params:
 	qdf_mem_free(params->peers);
 	qdf_mem_free(params);
-	qdf_mem_zero(&pd_adapter->pmsr_req, sizeof(pd_adapter->pmsr_req));
+	if (pd_adapter)
+		qdf_mem_zero(&pd_adapter->pmsr_req, sizeof(pd_adapter->pmsr_req));
 
 	return ret;
 }
@@ -1133,27 +1257,29 @@ int wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 	struct osif_vdev_sync *vdev_sync;
 	struct hdd_context *hdd_ctx = wiphy_priv(wiphy);
 	struct hdd_adapter *sta_adapter;
-	struct wireless_dev *sta_wdev = wdev;
+	struct wireless_dev *drv_wdev = wdev;
 
 	if (!hdd_ctx) {
 		hdd_err("hdd_ctx is NULL");
 		return -EINVAL;
 	}
 
-	sta_adapter = hdd_get_adapter(hdd_ctx, QDF_STA_MODE);
-	if (!sta_adapter || !sta_adapter->wdev.netdev) {
-		hdd_err("No Sta adapter");
-		return -EINVAL;
+	if (wlan_hdd_pmsr_is_nan_ranging(wdev, req)) {
+		errno = osif_vdev_sync_wdev_op_start(drv_wdev, &vdev_sync);
+	} else {
+		sta_adapter = hdd_get_adapter(hdd_ctx, QDF_STA_MODE);
+		if (!sta_adapter || !sta_adapter->wdev.netdev) {
+			hdd_err("No Sta adapter");
+			return -EINVAL;
+		}
+		drv_wdev = &sta_adapter->wdev;
+		errno = osif_vdev_sync_op_start(drv_wdev->netdev, &vdev_sync);
 	}
 
-	sta_wdev = &sta_adapter->wdev;
-
-	errno = osif_vdev_sync_op_start(sta_wdev->netdev, &vdev_sync);
 	if (errno)
 		return errno;
 
-	errno = __wlan_hdd_cfg80211_start_pmsr(wiphy, sta_wdev, req);
-
+	errno = __wlan_hdd_cfg80211_start_pmsr(wiphy, drv_wdev, req);
 	osif_vdev_sync_op_stop(vdev_sync);
 
 	return errno;
