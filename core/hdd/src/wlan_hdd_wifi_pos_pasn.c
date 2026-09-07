@@ -1360,7 +1360,7 @@ wlan_hdd_process_rtt_meas_cancel_msg(struct scheduler_msg *msg)
  * Posts WMI_RTT_PEER_MEAS_CANCEL_CMDID to the scheduler thread so it is
  * ordered against other OS_IF-queue commands (e.g. p2p random MAC filter
  * clear) instead of racing them from the calling thread, and frees the
- * active pmsr_req.
+ * active pmsr_req. Handles both NAN ranging and PD/infra requests.
  */
 static void __wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 					   struct wireless_dev *wdev,
@@ -1368,7 +1368,8 @@ static void __wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 {
 	struct wlan_objmgr_psoc *psoc = wifi_pos_get_psoc();
 	struct hdd_context *hdd_ctx = wiphy_priv(wiphy);
-	struct hdd_adapter *pd_adapter;
+	struct hdd_adapter *adapter;
+	struct hdd_adapter *req_adapter;
 	struct wifi_pos_rtt_meas_cancel_msg *cancel_msg;
 	struct scheduler_msg msg = {0};
 	QDF_STATUS status;
@@ -1378,20 +1379,15 @@ static void __wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 		return;
 	}
 
-	if (hdd_ctx) {
-		pd_adapter = hdd_get_adapter(hdd_ctx, QDF_PD_MODE);
-		if (pd_adapter) {
-			if (pd_adapter->pmsr_req.is_valid) {
-				wlan_hdd_pmsr_release_rand_mac(psoc,
-							       pd_adapter);
-				qdf_mem_zero(&pd_adapter->pmsr_req,
-					     sizeof(pd_adapter->pmsr_req));
-			}
-		} else {
-			hdd_err("No PD adapter");
+	if (!wlan_hdd_pmsr_is_nan_ranging(wdev, req) && hdd_ctx) {
+		adapter = WLAN_HDD_GET_PRIV_PTR(wdev->netdev);
+		req_adapter = wlan_hdd_pmsr_get_req_adapter(hdd_ctx,
+							    adapter, req);
+		if (req_adapter && req_adapter->pmsr_req.is_valid) {
+			wlan_hdd_pmsr_release_rand_mac(psoc, req_adapter);
+			qdf_mem_zero(&req_adapter->pmsr_req,
+				     sizeof(req_adapter->pmsr_req));
 		}
-	} else {
-		hdd_err("hdd_ctx is NULL");
 	}
 
 	wlan_objmgr_psoc_get_ref(psoc, WLAN_WIFI_POS_OSIF_ID);
@@ -1430,24 +1426,28 @@ void wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 	struct osif_vdev_sync *vdev_sync;
 	struct hdd_context *hdd_ctx = wiphy_priv(wiphy);
 	struct hdd_adapter *sta_adapter;
-	struct wireless_dev *sta_wdev = wdev;
+	struct wireless_dev *drv_wdev = wdev;
 
 	if (!hdd_ctx) {
 		hdd_err("hdd_ctx is NULL");
 		return;
 	}
 
-	sta_adapter = hdd_get_adapter(hdd_ctx, QDF_STA_MODE);
-	if (!sta_adapter || !sta_adapter->wdev.netdev) {
-		hdd_err("No Sta adapter");
-		return;
+	if (wlan_hdd_pmsr_is_nan_ranging(wdev, req)) {
+		if (osif_vdev_sync_wdev_op_start(drv_wdev, &vdev_sync))
+			return;
+	} else {
+		sta_adapter = hdd_get_adapter(hdd_ctx, QDF_STA_MODE);
+		if (!sta_adapter || !sta_adapter->wdev.netdev) {
+			hdd_err("No Sta adapter");
+			return;
+		}
+		drv_wdev = &sta_adapter->wdev;
+		if (osif_vdev_sync_op_start(drv_wdev->netdev, &vdev_sync))
+			return;
 	}
 
-	sta_wdev = &sta_adapter->wdev;
-	if (osif_vdev_sync_op_start(sta_wdev->netdev, &vdev_sync))
-		return;
-
-	__wlan_hdd_cfg80211_abort_pmsr(wiphy, sta_wdev, req);
+	__wlan_hdd_cfg80211_abort_pmsr(wiphy, drv_wdev, req);
 
 	osif_vdev_sync_op_stop(vdev_sync);
 }
