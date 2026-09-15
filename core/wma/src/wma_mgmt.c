@@ -3949,7 +3949,7 @@ wma_is_ccmp_pn_replay_attack(tp_wma_handle wma, struct ieee80211_frame *wh,
 			wma_err_rl("PN Replay attack detected new_pn %llu last_pn %llu", new_pn, peer_priv->last_pn);
 			/* per 11W amendment, keeping track of replay attacks */
 			peer_priv->rmf_pn_replays += 1;
-//			ret = true;
+			ret = true;
 		}
 	} else {
 		peer_priv->last_pn_valid = 1;
