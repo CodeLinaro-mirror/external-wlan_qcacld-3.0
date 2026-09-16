@@ -1291,10 +1291,12 @@ int wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
  * @psoc: Pointer to PSOC object; a ref is held on this psoc until the
  * message is processed or flushed
  * @req_id: Request id of the pmsr request to cancel
+ * @vdev_id: vdev id of the pmsr request to cancel
  */
 struct wifi_pos_rtt_meas_cancel_msg {
 	struct wlan_objmgr_psoc *psoc;
 	uint32_t req_id;
+	uint8_t vdev_id;
 };
 
 /**
@@ -1342,7 +1344,8 @@ wlan_hdd_process_rtt_meas_cancel_msg(struct scheduler_msg *msg)
 	}
 
 	req = msg->bodyptr;
-	status = wifi_pos_send_rtt_peer_meas_cancel(req->psoc, req->req_id);
+	status = wifi_pos_send_rtt_peer_meas_cancel(req->psoc, req->req_id,
+						    req->vdev_id);
 	if (QDF_IS_STATUS_ERROR(status))
 		hdd_err("Failed to send RTT cancel cmd: %d", status);
 
@@ -1372,6 +1375,8 @@ static void __wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 	struct hdd_adapter *req_adapter;
 	struct wifi_pos_rtt_meas_cancel_msg *cancel_msg;
 	struct scheduler_msg msg = {0};
+	struct wlan_objmgr_vdev *nan_vdev;
+	uint8_t vdev_id = RTT_INVALID_VDEV_ID;
 	QDF_STATUS status;
 
 	if (!psoc) {
@@ -1384,9 +1389,19 @@ static void __wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 		req_adapter = wlan_hdd_pmsr_get_req_adapter(hdd_ctx,
 							    adapter, req);
 		if (req_adapter && req_adapter->pmsr_req.is_valid) {
+			vdev_id = req_adapter->pmsr_req.vdev_id;
 			wlan_hdd_pmsr_release_rand_mac(psoc, req_adapter);
 			qdf_mem_zero(&req_adapter->pmsr_req,
 				     sizeof(req_adapter->pmsr_req));
+		}
+	} else if (wlan_hdd_pmsr_is_nan_ranging(wdev, req) && hdd_ctx) {
+		nan_vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(
+				hdd_ctx->psoc, QDF_NAN_DISC_MODE, WLAN_NAN_ID);
+		if (nan_vdev) {
+			vdev_id = wlan_vdev_get_id(nan_vdev);
+			wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
+		} else {
+			wifi_pos_err("nan vdev not found for abort");
 		}
 	}
 
@@ -1400,6 +1415,7 @@ static void __wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 
 	cancel_msg->psoc = psoc;
 	cancel_msg->req_id = (u32)(req->cookie & 0xFFFFFFFF);
+	cancel_msg->vdev_id = vdev_id;
 
 	msg.bodyptr = cancel_msg;
 	msg.callback = wlan_hdd_process_rtt_meas_cancel_msg;
@@ -1525,7 +1541,8 @@ void wlan_hdd_wifi_pos_pmsr_complete(struct hdd_context *hdd_ctx)
 		if (psoc) {
 			wlan_objmgr_psoc_get_ref(psoc, WLAN_WIFI_POS_OSIF_ID);
 			status = wifi_pos_send_rtt_peer_meas_cancel(
-					psoc, req_id);
+					psoc, req_id,
+					pd_adapter->pmsr_req.vdev_id);
 			if (QDF_IS_STATUS_ERROR(status))
 				hdd_err("Failed to send RTT cancel cmd: %d",
 					status);
