@@ -29337,6 +29337,7 @@ static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 
 	hdd_debug("NAN ranging offload: fw_support=%d", ranging_supported);
 	nan_caps->ranging_support = ranging_supported;
+	nan_caps->periodic_ranging_support = ranging_supported;
 }
 #else
 static inline void
