@@ -341,6 +341,30 @@
 				     CFG_VALUE_OR_DEFAULT, \
 				     "NAN capability configuration bitmap")
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+/*
+ * <ini>
+ * nan_ranging_enabled - Enable NAN Ranging support
+ * @Min: 0
+ * @Max: 1
+ * @Default: 1
+ *
+ * When set to 1, NAN Ranging feature will be enabled and reported to firmware
+ * via WMI_NAN_ENABLE_CMDID.
+ *
+ * Related: gEnableNanSupport
+ *
+ * Supported Feature: NAN
+ *
+ * Usage: External
+ *
+ * </ini>
+ */
+#define CFG_NAN_RANGING_ENABLED CFG_INI_BOOL("nan_ranging_enabled", \
+					     1, \
+					     "Enable NAN Ranging support")
+#endif
+
 /*
  * <ini>
  * nan_dw_time - Minimum lead time (in milliseconds) that firmware must ensure
@@ -383,6 +407,13 @@
 #define CFG_NAN_DP
 #endif
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+#define CFG_NAN_RANGING_ENABLED_ENTRY CFG(CFG_NAN_RANGING_ENABLED)
+#else
+#define CFG_NAN_RANGING_ENABLED_ENTRY
+#endif
+
+
 #define CFG_NAN_ALL     CFG_NAN_DISC \
 			CFG_NAN_DP \
 			CFG(CFG_NDP_MAX_SESSIONS) \
@@ -390,6 +421,7 @@
 			CFG(CFG_NAN_FEATURE_CONFIG) \
 			CFG(CFG_NAN_ENABLE_EHT_CAP) \
 			CFG(CFG_NAN_CONFIG) \
-			CFG(CFG_NAN_DW_TIME)
+			CFG(CFG_NAN_DW_TIME) \
+			CFG_NAN_RANGING_ENABLED_ENTRY
 
 #endif

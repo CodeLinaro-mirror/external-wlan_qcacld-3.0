@@ -99,6 +99,7 @@ enum nan_disc_state {
  * @support_sta_sap_ndp: support STA + SAP + NDP
  * @support_sta_p2p_ndp: support STA + P2P + NDP
  * @prefer_nan_chan_for_p2p: Prefer NAN social channels for P2P PCL
+ * @ranging_enabled: Enable NAN Ranging feature
  * @reserved: Bits reserved for future use
  * @ndp_inactivity_timeout: NDP inactivity timeout
  * @ndp_keep_alive_period: To configure duration of how many seconds to
@@ -122,7 +123,12 @@ struct nan_cfg_params {
 	uint32_t support_sta_sap_ndp:1;
 	uint32_t support_sta_p2p_ndp:1;
 	uint32_t prefer_nan_chan_for_p2p:1;
-	uint32_t reserved:22;
+	uint32_t ranging_enabled:1;
+#if defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE) && defined(WLAN_FEATURE_NAN)
+	uint32_t reserved:20;
+#else
+	uint32_t reserved:21;
+#endif
 	uint16_t ndp_inactivity_timeout;
 	uint16_t ndp_keep_alive_period;
 	uint32_t max_ndp_sessions;

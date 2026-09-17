@@ -136,6 +136,7 @@ struct nan_band_config {
  * @extra_nan_attrs_len: Length of extra NAN attributes
  * @vendor_elems: Vendor specific elements
  * @vendor_elems_len: Length of vendor elements
+ * @ranging_enabled: NAN Ranging feature enabled
  */
 struct nan_conf {
 	uint8_t master_pref;
@@ -150,6 +151,7 @@ struct nan_conf {
 	uint16_t extra_nan_attrs_len;
 	uint8_t vendor_elems[NAN_MAX_VENDOR_ELEMS_LEN];
 	uint16_t vendor_elems_len;
+	bool ranging_enabled;
 };
 
 /**
