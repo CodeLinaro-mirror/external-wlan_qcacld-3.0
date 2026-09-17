@@ -572,6 +572,22 @@ void nan_register_nan_vdev_destroy_cb(struct nan_psoc_priv_obj *psoc_obj,
 }
 #endif
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+static void
+nan_register_ranging_report_cb(struct nan_psoc_priv_obj *psoc_obj,
+			       struct nan_callbacks *cb_obj)
+{
+	psoc_obj->cb_obj.os_if_nan_ranging_report_ind =
+					cb_obj->os_if_nan_ranging_report_ind;
+}
+#else
+static inline void
+nan_register_ranging_report_cb(struct nan_psoc_priv_obj *psoc_obj,
+			       struct nan_callbacks *cb_obj)
+{
+}
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
+
 int ucfg_nan_register_hdd_callbacks(struct wlan_objmgr_psoc *psoc,
 				    struct nan_callbacks *cb_obj)
 {
@@ -606,6 +622,7 @@ int ucfg_nan_register_hdd_callbacks(struct wlan_objmgr_psoc *psoc,
 	nan_regiser_dw_notif_cb(psoc_obj, cb_obj);
 	nan_regiser_cluster_event_cb(psoc_obj, cb_obj);
 
+	nan_register_ranging_report_cb(psoc_obj, cb_obj);
 	nan_register_nan_vdev_destroy_cb(psoc_obj, cb_obj);
 	nan_register_sr_concurrency_callback(psoc_obj, cb_obj);
 	nan_regiser_ndp_update_peer_bw_cb(psoc_obj, cb_obj);
