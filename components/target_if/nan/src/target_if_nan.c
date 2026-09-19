@@ -32,6 +32,7 @@
 #include "scheduler_api.h"
 #include <wmi_unified.h>
 #include "init_deinit_lmac.h"
+#include "wlan_lmac_if_def.h"
 
 static QDF_STATUS target_if_nan_event_flush_cb(struct scheduler_msg *msg)
 {
@@ -2260,6 +2261,122 @@ target_if_nan_deregister_standard_mode_events(struct wlan_objmgr_psoc *psoc)
 }
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+/**
+ * target_if_nan_ranging_report_ev_handler() - handle a RTT peer measurement
+ * report routed here because it belongs to a NAN Discovery vdev
+ * @psoc: psoc object
+ * @report: extracted peer measurement report (WMI_RTT_PEER_MEAS_REPORT_EVENTID)
+ *
+ * Resolves the NAN vdev for @report->vdev_id and forwards to the
+ * registered os_if_nan_ranging_report_ind callback, which builds and sends
+ * the cfg80211_pmsr_report() for each peer using the cached
+ * cookie/nl_portid ranging correlation state.
+ *
+ * Return: QDF_STATUS
+ */
+static QDF_STATUS
+target_if_nan_ranging_report_ev_handler(struct wlan_objmgr_psoc *psoc,
+					struct wifi_pos_peer_meas_report *report)
+{
+	struct wlan_objmgr_vdev *vdev;
+	struct nan_psoc_priv_obj *nan_psoc_obj;
+
+	if (!psoc || !report) {
+		target_if_err("Invalid parameters");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	nan_psoc_obj = nan_get_psoc_priv_obj(psoc);
+	if (!nan_psoc_obj) {
+		target_if_err("nan_psoc_obj is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	if (!nan_psoc_obj->cb_obj.os_if_nan_ranging_report_ind) {
+		target_if_err("os_if_nan_ranging_report_ind is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	vdev = wlan_objmgr_get_vdev_by_id_from_psoc(psoc, report->vdev_id,
+						    WLAN_NAN_ID);
+	if (!vdev) {
+		target_if_err("vdev is null");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	nan_psoc_obj->cb_obj.os_if_nan_ranging_report_ind(vdev, report);
+
+	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
+
+	return QDF_STATUS_SUCCESS;
+}
+
+/**
+ * target_if_nan_register_ranging_report_cb() - register NAN's ranging
+ * report handler into the shared wifi_pos rx_ops dispatch struct
+ * @psoc: psoc object
+ *
+ * wifi_pos's WMI_RTT_PEER_MEAS_REPORT_EVENTID handler branches on vdev
+ * opmode and, for NAN vdevs, invokes this callback instead of its own
+ * infra/PD wifi_pos_rtt_peer_meas_report_cb.
+ */
+static void
+target_if_nan_register_ranging_report_cb(struct wlan_objmgr_psoc *psoc)
+{
+	struct wlan_lmac_if_rx_ops *rx_ops = wlan_psoc_get_lmac_if_rxops(psoc);
+
+	if (!rx_ops) {
+		target_if_err("rx_ops is null");
+		return;
+	}
+
+	rx_ops->wifi_pos_rx_ops.wifi_pos_nan_ranging_report_cb =
+			target_if_nan_ranging_report_ev_handler;
+}
+
+/**
+ * target_if_nan_deregister_ranging_report_cb() - clear NAN's ranging
+ * report handler from the shared wifi_pos rx_ops dispatch struct
+ * @psoc: psoc object
+ */
+static void
+target_if_nan_deregister_ranging_report_cb(struct wlan_objmgr_psoc *psoc)
+{
+	struct wlan_lmac_if_rx_ops *rx_ops = wlan_psoc_get_lmac_if_rxops(psoc);
+
+	if (!rx_ops)
+		return;
+
+	rx_ops->wifi_pos_rx_ops.wifi_pos_nan_ranging_report_cb = NULL;
+}
+#else
+static inline void
+target_if_nan_register_ranging_report_cb(struct wlan_objmgr_psoc *psoc)
+{
+}
+
+static inline void
+target_if_nan_deregister_ranging_report_cb(struct wlan_objmgr_psoc *psoc)
+{
+}
+#endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE && WIFI_POS_CONVERGED */
+
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+static QDF_STATUS
+target_if_nan_register_continuous_result_event(struct wlan_objmgr_psoc *psoc)
+{
+	target_if_nan_register_ranging_report_cb(psoc);
+	return QDF_STATUS_SUCCESS;
+}
+#else
+static inline QDF_STATUS
+target_if_nan_register_continuous_result_event(struct wlan_objmgr_psoc *psoc)
+{
+	return QDF_STATUS_SUCCESS;
+}
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
+
 QDF_STATUS target_if_nan_register_events(struct wlan_objmgr_psoc *psoc)
 {
 	QDF_STATUS ret;
@@ -2410,6 +2527,12 @@ QDF_STATUS target_if_nan_register_events(struct wlan_objmgr_psoc *psoc)
 	}
 #endif*/
 
+	ret = target_if_nan_register_continuous_result_event(psoc);
+	if (QDF_IS_STATUS_ERROR(ret)) {
+		target_if_err("NAN continuous range result registration failed, ret: %d", ret);
+		return QDF_STATUS_E_FAILURE;
+	}
+
 	return QDF_STATUS_SUCCESS;
 }
 
@@ -2517,6 +2640,8 @@ QDF_STATUS target_if_nan_deregister_events(struct wlan_objmgr_psoc *psoc)
 		status = ret;
 	}
 #endif
+
+	target_if_nan_deregister_ranging_report_cb(psoc);
 
 	if (QDF_IS_STATUS_ERROR(status))
 		return QDF_STATUS_E_FAILURE;

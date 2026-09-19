@@ -39,6 +39,9 @@
 #include "wlan_mlme_ucfg_api.h"
 #include "wlan_tdls_ucfg_api.h"
 #include "wlan_hdd_nan.h"
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+#include "os_if_wifi_pos_utils.h"
+#endif
 
 #define NAN_CMD_MAX_SIZE 2048
 
@@ -3362,6 +3365,157 @@ void osif_nan_register_cluster_event_cb(struct wlan_objmgr_psoc *psoc,
 {}
 #endif
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+/**
+ * os_if_nan_send_ranging_report() - Report a continuous/periodic NAN
+ * ranging result to userspace via cfg80211_pmsr_report()
+ * @vdev: NAN vdev
+ * @report: peer measurement report extracted from
+ *          WMI_RTT_PEER_MEAS_REPORT_EVENTID
+ *
+ * For each peer result, resolves the (cookie, nl_portid) cached at
+ * ADD_NAN_FUNCTION/match time and delivers a PMSR result on this NAN
+ * vdev's own wdev (not the PD/STA adapter used by the infra 11az flow).
+ * Peers with no cached mapping (e.g. ranging offload not supported, or the
+ * owning function has since been deleted) are skipped.
+ */
+static void
+os_if_nan_send_ranging_report(struct wlan_objmgr_vdev *vdev,
+			      struct wifi_pos_peer_meas_report *report)
+{
+	struct vdev_osif_priv *osif_priv;
+	struct wireless_dev *wdev;
+	uint8_t i;
+
+	if (!vdev || !report) {
+		osif_err("Invalid parameters");
+		return;
+	}
+
+	osif_priv = wlan_vdev_get_ospriv(vdev);
+	if (!osif_priv || !osif_priv->wdev) {
+		osif_err("osif_priv or wdev is NULL");
+		return;
+	}
+	wdev = osif_priv->wdev;
+
+	for (i = 0; i < report->num_peers; i++) {
+		struct wifi_pos_peer_meas_result *res = &report->peer_result[i];
+		struct cfg80211_pmsr_request request = {0};
+		struct cfg80211_pmsr_result pmsr_result = {0};
+		uint64_t cookie;
+		uint32_t nl_portid;
+		QDF_STATUS status;
+
+		status = nan_get_ranging_report_cookie_and_portid(
+				wlan_vdev_get_psoc(vdev), report->vdev_id,
+				&res->peer_mac, &cookie, &nl_portid);
+		if (QDF_IS_STATUS_ERROR(status)) {
+			osif_debug("No cached ranging cookie for peer "
+				   QDF_MAC_ADDR_FMT,
+				   QDF_MAC_ADDR_REF(res->peer_mac.bytes));
+			continue;
+		}
+
+		request.cookie = cookie;
+		request.nl_portid = nl_portid;
+
+		qdf_mem_copy(pmsr_result.addr, res->peer_mac.bytes, ETH_ALEN);
+		pmsr_result.host_time = ktime_get_boottime_ns();
+		pmsr_result.ap_tsf_valid = res->ap_tsf_valid;
+		pmsr_result.final = res->final;
+
+		pmsr_result.type = NL80211_PMSR_TYPE_FTM;
+		if (res->status == WIFI_POS_RTT_PEER_MEAS_STATUS_OK)
+			pmsr_result.status = NL80211_PMSR_STATUS_SUCCESS;
+		else
+			pmsr_result.status = NL80211_PMSR_STATUS_FAILURE;
+
+		pmsr_result.ftm.burst_index = res->burst_idx;
+		pmsr_result.ftm.num_bursts_exp = res->burst_count;
+		pmsr_result.ftm.burst_duration = res->burst_duration;
+		pmsr_result.ftm.burst_period = res->burst_period;
+		if (res->meas_per_aw)
+			pmsr_result.ftm.ftms_per_burst = res->meas_per_aw;
+		else
+			pmsr_result.ftm.ftms_per_burst = res->ftms_per_burst;
+
+		pmsr_result.ftm.preamble_valid = 1;
+		pmsr_result.ftm.chan_width =
+			wlan_cfg80211_get_nl80211_chwidth(res->channel_bw);
+		pmsr_result.ftm.chan_width_valid = 1;
+
+		pmsr_result.ftm.rssi_avg = res->rssi_avg;
+		pmsr_result.ftm.rssi_avg_valid = 1;
+		pmsr_result.ftm.rssi_spread = res->rssi_spread;
+		pmsr_result.ftm.rssi_spread_valid = 1;
+		pmsr_result.ftm.rtt_avg = res->rtt_avg;
+		pmsr_result.ftm.rtt_avg_valid = 1;
+		pmsr_result.ftm.rtt_variance = res->rtt_variance;
+		pmsr_result.ftm.rtt_variance_valid = 1;
+		pmsr_result.ftm.rtt_spread = res->rtt_spread;
+		pmsr_result.ftm.rtt_spread_valid = 1;
+		pmsr_result.ftm.dist_avg = res->dist_avg_mm;
+		pmsr_result.ftm.dist_avg_valid = 1;
+		pmsr_result.ftm.dist_variance = res->dist_variance_mm;
+		pmsr_result.ftm.dist_variance_valid = 1;
+		pmsr_result.ftm.dist_spread = res->dist_spread_mm;
+		pmsr_result.ftm.dist_spread_valid = 1;
+
+		pmsr_result.ftm.num_tx_spatial_streams = res->num_tx_sts;
+		pmsr_result.ftm.num_tx_spatial_streams_valid = 1;
+		pmsr_result.ftm.num_rx_spatial_streams = res->num_rx_sts;
+		pmsr_result.ftm.num_rx_spatial_streams_valid = 1;
+		pmsr_result.ftm.tx_ltf_repetition_count =
+					res->tx_ltf_repetition_count;
+		pmsr_result.ftm.tx_ltf_repetition_count_valid = 1;
+		pmsr_result.ftm.rx_ltf_repetition_count =
+					res->rx_ltf_repetition_count;
+		pmsr_result.ftm.rx_ltf_repetition_count_valid = 1;
+
+		pmsr_result.ftm.max_time_between_measurements =
+					res->max_time_between_meas;
+		pmsr_result.ftm.max_time_between_measurements_valid = 1;
+		pmsr_result.ftm.min_time_between_measurements =
+					res->min_time_between_meas;
+		pmsr_result.ftm.min_time_between_measurements_valid = 1;
+
+		pmsr_result.ftm.num_ftmr_successes = res->num_ftmr_successes;
+		pmsr_result.ftm.num_ftmr_successes_valid = 1;
+		pmsr_result.ftm.num_ftmr_attempts = res->num_ftmr_attempts;
+		pmsr_result.ftm.num_ftmr_attempts_valid = 1;
+
+		pmsr_result.ftm.nominal_time = res->nominal_time;
+		pmsr_result.ftm.nominal_time_valid = 1;
+		pmsr_result.ftm.availability_window =
+				res->availability_window_duration;
+		pmsr_result.ftm.availability_window_valid = 1;
+
+		pmsr_result.ftm.is_delayed_lmr = res->is_delayed_lmr;
+
+		osif_debug("NAN ranging report sent to kernel: vdev_id=%u peer="QDF_MAC_ADDR_FMT" cookie=0x%llx nl_portid=%u status=%u final=%u dist_avg_mm=%llu",
+			   report->vdev_id,
+			   QDF_MAC_ADDR_REF(res->peer_mac.bytes), cookie,
+			   nl_portid, pmsr_result.status, pmsr_result.final,
+			   res->dist_avg_mm);
+
+		cfg80211_pmsr_report(wdev, &request, &pmsr_result,
+				     qdf_mem_malloc_flags());
+	}
+}
+
+static void
+os_if_nan_register_ranging_report_cb(struct nan_callbacks *cb_obj)
+{
+	cb_obj->os_if_nan_ranging_report_ind = os_if_nan_send_ranging_report;
+}
+#else
+static inline void
+os_if_nan_register_ranging_report_cb(struct nan_callbacks *cb_obj)
+{
+}
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
+
 int os_if_nan_register_hdd_callbacks(struct wlan_objmgr_psoc *psoc,
 				     struct nan_callbacks *cb_obj)
 {
@@ -3369,6 +3523,7 @@ int os_if_nan_register_hdd_callbacks(struct wlan_objmgr_psoc *psoc,
 	cb_obj->os_if_nan_event_handler = os_if_nan_discovery_event_handler;
 	osif_nan_register_dw_notif_cb(psoc, cb_obj);
 	osif_nan_register_cluster_event_cb(psoc, cb_obj);
+	os_if_nan_register_ranging_report_cb(cb_obj);
 	return ucfg_nan_register_hdd_callbacks(psoc, cb_obj);
 }
 
