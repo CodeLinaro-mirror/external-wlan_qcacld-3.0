@@ -2040,3 +2040,13 @@ bool ucfg_nan_is_peer_exist_for_opmode(struct wlan_objmgr_psoc *psoc,
 	return nan_is_peer_exist_for_opmode(psoc, peer_mac_addr, opmode);
 }
 #endif /* WLAN_FEATURE_NAN */
+
+#if defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE) && defined(WLAN_FEATURE_NAN)
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+bool nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
+{
+	return wlan_nan_is_fw_support_ranging_offload(psoc);
+}
+#endif
+
+#endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE && WLAN_FEATURE_NAN */

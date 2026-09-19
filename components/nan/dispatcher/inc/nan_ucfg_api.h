@@ -26,6 +26,7 @@
 
 #include "wlan_objmgr_cmn.h"
 #include "nan_public_structs.h"
+#include "wlan_nan_api.h"
 
 #define NAN_CONCURRENCY_SUPPORTED(psoc) \
 	(ucfg_is_nan_dbs_supported(psoc) || \
@@ -133,6 +134,23 @@ void ucfg_nan_set_peer_mc_list(struct wlan_objmgr_vdev *vdev,
  */
 void ucfg_nan_get_peer_mc_list(struct wlan_objmgr_vdev *vdev,
 			       struct qdf_mac_addr **peer_mc_addr_list);
+
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+/**
+ * nan_is_fw_support_ranging_offload() - wrapper API for function
+ * wlan_nan_is_fw_support_ranging_offload()
+ * @psoc: pointer to PSOC object
+ *
+ * Return: true if NAN ranging offload supported by FW otherwise false
+ */
+bool nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc);
+#else
+static inline
+bool nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
+{
+        return false;
+}
+#endif
 
 /**
  * ucfg_nan_clear_peer_mc_list: Clear peer multicast address list

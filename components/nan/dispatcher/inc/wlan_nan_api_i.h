@@ -46,7 +46,6 @@ enum nan_datapath_state wlan_nan_get_ndi_state(struct wlan_objmgr_vdev *vdev);
 uint8_t wlan_nan_get_vdev_id_from_bssid(struct wlan_objmgr_pdev *pdev,
 					tSirMacAddr bssid,
 					wlan_objmgr_ref_dbgid dbg_id);
-
 /**
  * wlan_nan_is_eht_capable() - Get NAN EHT capability
  * @psoc: pointer to psoc object

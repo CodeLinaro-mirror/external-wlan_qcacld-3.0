@@ -26,6 +26,7 @@
 #include "cfg_nan_api.h"
 #include "wlan_vdev_mgr_tgt_if_tx_api.h"
 #include "target_if_nan.h"
+#include "nan_ucfg_api.h"
 
 inline enum nan_datapath_state wlan_nan_get_ndi_state(
 					struct wlan_objmgr_vdev *vdev)
@@ -44,6 +45,14 @@ inline enum nan_datapath_state wlan_nan_get_ndi_state(
 
 	return val;
 }
+
+
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+bool wlan_nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
+{
+	return target_if_nan_is_fw_support_ranging_offload(psoc);
+}
+#endif
 
 uint8_t wlan_nan_get_vdev_id_from_bssid(struct wlan_objmgr_pdev *pdev,
 					tSirMacAddr bssid,

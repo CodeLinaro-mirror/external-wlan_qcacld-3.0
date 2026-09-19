@@ -66,6 +66,17 @@ struct wlan_nan_rx_ops *target_if_nan_get_rx_ops(struct wlan_objmgr_psoc *psoc);
  */
 void target_if_nan_register_tx_ops(struct wlan_nan_tx_ops *tx_ops);
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+/**
+ * target_if_nan_is_fw_support_ranging_offload() - return NAN discovery
+ * ranging offload capability from FW.
+ * @psoc: pointer to PSOC object
+ *
+ * Return: true if NAN ranging offload supported by FW otherwise false
+ */
+bool target_if_nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc);
+#endif
+
 /**
  * target_if_nan_register_rx_ops() - registers nan rx ops
  * @rx_ops: rx ops

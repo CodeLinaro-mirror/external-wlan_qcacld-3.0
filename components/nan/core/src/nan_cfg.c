@@ -91,7 +91,7 @@ static void nan_cfg_init(struct wlan_objmgr_psoc *psoc,
 	nan_obj->cfg_param.prefer_nan_chan_for_p2p =
 				cfg_get(psoc, CFG_PREFER_NAN_CHAN_FOR_P2P);
 	nan_obj->cfg_param.nan_config = cfg_get(psoc, CFG_NAN_CONFIG);
-	nan_obj->cfg_param.ranging_enabled = cfg_get(psoc, CFG_NAN_RANGING_ENABLED);
+	nan_offload_ranging_init(psoc, nan_obj);
 	nan_dw_time_cfg_init(psoc, nan_obj);
 }
 

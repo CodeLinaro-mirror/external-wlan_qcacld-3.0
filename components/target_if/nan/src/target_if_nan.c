@@ -1774,6 +1774,21 @@ int target_if_nan_join_cluster_event_handler(ol_scn_t scn, uint8_t *data,
 	return qdf_status_to_os_return(status);
 }
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+bool target_if_nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
+{
+	wmi_unified_t wmi_handle = lmac_get_wmi_unified_hdl(psoc);
+
+	if (!wmi_handle) {
+		target_if_err("wmi_handle is null");
+		return false;
+	}
+
+	return wmi_service_enabled(wmi_handle,
+				   wmi_service_nan_ranging_offload_support);
+}
+#endif
+
 /**
  * target_if_nan_start_cluster_event_handler() - Handler for NAN cluster events
  * @scn: scn handle
