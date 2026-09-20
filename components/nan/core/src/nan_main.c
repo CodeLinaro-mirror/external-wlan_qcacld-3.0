@@ -2192,6 +2192,14 @@ QDF_STATUS nan_disable_cleanup(struct wlan_objmgr_psoc *psoc)
 		policy_mgr_nan_sap_post_disable_conc_check(psoc);
 		nan_cstats_log_nan_disable_resp_evt(vdev_id, psoc);
 
+		/*
+		 * Clear cached ranging correlation state: this function
+		 * resets discovery state without destroying the vdev object,
+		 * so stale cookie/peer mappings would otherwise survive a
+		 * disable/re-enable cycle.
+		 */
+		nan_clear_ranging_cache(vdev);
+
 		if_mgr_deliver_event(vdev,
 				     WLAN_IF_MGR_EV_NAN_POST_DISABLE,
 				     NULL);
@@ -3111,6 +3119,214 @@ QDF_STATUS nan_discovery_flush_callback(struct scheduler_msg *msg)
 
 	return QDF_STATUS_SUCCESS;
 }
+
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+QDF_STATUS nan_cache_ranging_cookie(struct wlan_objmgr_vdev *vdev,
+				    uint64_t cookie, uint32_t nl_portid)
+{
+	struct nan_vdev_priv_obj *nan_vdev_priv;
+	uint8_t i;
+
+	nan_vdev_priv = nan_get_vdev_priv_obj(vdev);
+	if (!nan_vdev_priv) {
+		nan_err("NAN vdev priv obj is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	qdf_spin_lock_bh(&nan_vdev_priv->lock);
+
+	for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+		if (nan_vdev_priv->ranging_cookie_map[i].in_use &&
+		    nan_vdev_priv->ranging_cookie_map[i].cookie == cookie) {
+			nan_vdev_priv->ranging_cookie_map[i].nl_portid =
+									nl_portid;
+			qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+			return QDF_STATUS_SUCCESS;
+		}
+	}
+
+	for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+		if (!nan_vdev_priv->ranging_cookie_map[i].in_use) {
+			nan_vdev_priv->ranging_cookie_map[i].cookie = cookie;
+			nan_vdev_priv->ranging_cookie_map[i].nl_portid =
+									nl_portid;
+			nan_vdev_priv->ranging_cookie_map[i].in_use = true;
+			nan_vdev_priv->num_ranging_cookie_entries++;
+			qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+			nan_debug("Cached ranging cookie=0x%llx nl_portid=%u",
+				  cookie, nl_portid);
+			return QDF_STATUS_SUCCESS;
+		}
+	}
+
+	qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+	nan_err("No free slot to cache ranging cookie=0x%llx", cookie);
+
+	return QDF_STATUS_E_RESOURCES;
+}
+
+void nan_uncache_ranging_cookie(struct wlan_objmgr_vdev *vdev, uint64_t cookie)
+{
+	struct nan_vdev_priv_obj *nan_vdev_priv;
+	uint8_t i;
+
+	nan_vdev_priv = nan_get_vdev_priv_obj(vdev);
+	if (!nan_vdev_priv) {
+		nan_err("NAN vdev priv obj is null");
+		return;
+	}
+
+	qdf_spin_lock_bh(&nan_vdev_priv->lock);
+
+	for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+		if (nan_vdev_priv->ranging_cookie_map[i].in_use &&
+		    nan_vdev_priv->ranging_cookie_map[i].cookie == cookie) {
+			qdf_mem_zero(&nan_vdev_priv->ranging_cookie_map[i],
+				    sizeof(nan_vdev_priv->ranging_cookie_map[i]));
+			nan_vdev_priv->num_ranging_cookie_entries--;
+		}
+	}
+
+	for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+		if (nan_vdev_priv->ranging_peer_map[i].in_use &&
+		    nan_vdev_priv->ranging_peer_map[i].cookie == cookie) {
+			qdf_mem_zero(&nan_vdev_priv->ranging_peer_map[i],
+				    sizeof(nan_vdev_priv->ranging_peer_map[i]));
+			nan_vdev_priv->num_ranging_peer_entries--;
+		}
+	}
+
+	qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+	nan_debug("Uncached ranging cookie=0x%llx", cookie);
+}
+
+QDF_STATUS nan_cache_ranging_peer(struct wlan_objmgr_vdev *vdev,
+				  struct qdf_mac_addr *peer_addr,
+				  uint64_t cookie)
+{
+	struct nan_vdev_priv_obj *nan_vdev_priv;
+	uint8_t i;
+
+	nan_vdev_priv = nan_get_vdev_priv_obj(vdev);
+	if (!nan_vdev_priv) {
+		nan_err("NAN vdev priv obj is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	qdf_spin_lock_bh(&nan_vdev_priv->lock);
+
+	for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+		if (nan_vdev_priv->ranging_peer_map[i].in_use &&
+		    qdf_is_macaddr_equal(
+				&nan_vdev_priv->ranging_peer_map[i].peer_addr,
+				peer_addr)) {
+			nan_vdev_priv->ranging_peer_map[i].cookie = cookie;
+			qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+			return QDF_STATUS_SUCCESS;
+		}
+	}
+
+	for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+		if (!nan_vdev_priv->ranging_peer_map[i].in_use) {
+			qdf_copy_macaddr(
+				&nan_vdev_priv->ranging_peer_map[i].peer_addr,
+				peer_addr);
+			nan_vdev_priv->ranging_peer_map[i].cookie = cookie;
+			nan_vdev_priv->ranging_peer_map[i].in_use = true;
+			nan_vdev_priv->num_ranging_peer_entries++;
+			qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+			nan_debug("Cached ranging peer="QDF_MAC_ADDR_FMT" cookie=0x%llx",
+				  QDF_MAC_ADDR_REF(peer_addr->bytes), cookie);
+			return QDF_STATUS_SUCCESS;
+		}
+	}
+
+	qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+	nan_err("No free slot to cache ranging peer="QDF_MAC_ADDR_FMT,
+		QDF_MAC_ADDR_REF(peer_addr->bytes));
+
+	return QDF_STATUS_E_RESOURCES;
+}
+
+QDF_STATUS
+nan_get_ranging_report_cookie_and_portid(struct wlan_objmgr_psoc *psoc,
+					 uint8_t vdev_id,
+					 struct qdf_mac_addr *peer_addr,
+					 uint64_t *cookie, uint32_t *nl_portid)
+{
+	struct wlan_objmgr_vdev *vdev;
+	struct nan_vdev_priv_obj *nan_vdev_priv;
+	QDF_STATUS status = QDF_STATUS_E_NOENT;
+	uint64_t found_cookie = 0;
+	uint8_t i;
+	bool cookie_found = false;
+
+	vdev = wlan_objmgr_get_vdev_by_id_from_psoc(psoc, vdev_id, WLAN_NAN_ID);
+	if (!vdev) {
+		nan_err("vdev is null");
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	nan_vdev_priv = nan_get_vdev_priv_obj(vdev);
+	if (!nan_vdev_priv) {
+		nan_err("NAN vdev priv obj is null");
+		wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
+		return QDF_STATUS_E_NULL_VALUE;
+	}
+
+	qdf_spin_lock_bh(&nan_vdev_priv->lock);
+
+	for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+		if (nan_vdev_priv->ranging_peer_map[i].in_use &&
+		    qdf_is_macaddr_equal(
+				&nan_vdev_priv->ranging_peer_map[i].peer_addr,
+				peer_addr)) {
+			found_cookie = nan_vdev_priv->ranging_peer_map[i].cookie;
+			cookie_found = true;
+			break;
+		}
+	}
+
+	if (cookie_found) {
+		for (i = 0; i < NAN_MAX_RANGING_PEERS; i++) {
+			if (nan_vdev_priv->ranging_cookie_map[i].in_use &&
+			    nan_vdev_priv->ranging_cookie_map[i].cookie ==
+								found_cookie) {
+				*cookie = found_cookie;
+				*nl_portid =
+				    nan_vdev_priv->ranging_cookie_map[i].nl_portid;
+				status = QDF_STATUS_SUCCESS;
+				break;
+			}
+		}
+	}
+
+	qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
+
+	return status;
+}
+
+void nan_clear_ranging_cache(struct wlan_objmgr_vdev *vdev)
+{
+	struct nan_vdev_priv_obj *nan_vdev_priv;
+
+	nan_vdev_priv = nan_get_vdev_priv_obj(vdev);
+	if (!nan_vdev_priv) {
+		nan_err("NAN vdev priv obj is null");
+		return;
+	}
+
+	qdf_spin_lock_bh(&nan_vdev_priv->lock);
+	qdf_mem_zero(nan_vdev_priv->ranging_cookie_map,
+		    sizeof(nan_vdev_priv->ranging_cookie_map));
+	nan_vdev_priv->num_ranging_cookie_entries = 0;
+	qdf_mem_zero(nan_vdev_priv->ranging_peer_map,
+		    sizeof(nan_vdev_priv->ranging_peer_map));
+	nan_vdev_priv->num_ranging_peer_entries = 0;
+	qdf_spin_unlock_bh(&nan_vdev_priv->lock);
+}
+#endif
 
 QDF_STATUS nan_discovery_scheduled_handler(struct scheduler_msg *msg)
 {

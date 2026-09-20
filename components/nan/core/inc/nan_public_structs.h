@@ -30,6 +30,42 @@
 #if defined(CONFIG_HL_SUPPORT)
 #include "wlan_tgt_def_config_hl.h"
 #else
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+struct wifi_pos_peer_meas_report;
+
+/* Max cached NAN ranging correlation entries per vdev (cookie<->nl_portid,
+ * peer_addr<->cookie); sized independently of wifi_pos's WLAN_MAX_11AZ_PEERS
+ * to avoid a cross-component header dependency.
+ */
+#define NAN_MAX_RANGING_PEERS 16
+
+/**
+ * struct nan_ranging_cookie_entry - cookie -> nl_portid mapping, cached at
+ * ADD_NAN_FUNCTION time
+ * @cookie: NAN function cookie (cfg80211_nan_func.cookie)
+ * @nl_portid: cfg80211 nl_portid (wdev->owner_nlportid) captured when the
+ *             function was added; used to unicast later PMSR reports
+ * @in_use: slot is valid
+ */
+struct nan_ranging_cookie_entry {
+	uint64_t cookie;
+	uint32_t nl_portid;
+	bool in_use;
+};
+
+/**
+ * struct nan_ranging_peer_entry - peer_addr -> cookie mapping, cached at
+ * NAN match time for peers that require ranging
+ * @peer_addr: ranging peer MAC address (dest_mac in ranging report)
+ * @cookie: NAN function cookie this peer's ranging is associated with
+ * @in_use: slot is valid
+ */
+struct nan_ranging_peer_entry {
+	struct qdf_mac_addr peer_addr;
+	uint64_t cookie;
+	bool in_use;
+};
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
 #include "wlan_tgt_def_config.h"
 #endif
 #include <net/cfg80211.h>
@@ -1320,6 +1356,8 @@ struct nan_pasn_peer_ops {
  * @add_ndi_peer: LIM callback for adding NDP peer
  * @peer_departed_ind: HDD callback for handling departing of NDP peer
  * @ndp_delete_peers: LIM callback for deleting NDP peer
+ * @os_if_nan_ranging_report_ind: Callback to report a continuous/periodic
+ * NAN ranging result to userspace via cfg80211_pmsr_report()
  * @delete_peers_by_addr: LIM callback for deleting peer by MAC address
  * @update_ndi_conn: WMA callback to update NDI's connection info
  * @nan_concurrency_update: Callback to handle nan concurrency
@@ -1365,6 +1403,10 @@ struct nan_callbacks {
 								    *chan_info);
 	void (*nan_concurrency_update)(void);
 	void (*set_mc_list)(struct wlan_objmgr_vdev *vdev);
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+	void (*os_if_nan_ranging_report_ind)(struct wlan_objmgr_vdev *vdev,
+					     struct wifi_pos_peer_meas_report *report);
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
 #ifdef WLAN_FEATURE_SR
 	void (*nan_sr_concurrency_update)(struct nan_event_params *nan_evt);
 #endif

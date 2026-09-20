@@ -433,6 +433,105 @@ static inline uint32_t wlan_get_nan_config(struct wlan_objmgr_psoc *psoc)
 
 	return nan_obj->cfg_param.nan_config;
 }
+
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+/**
+ * nan_cache_ranging_cookie() - cache cookie<->nl_portid for a NAN function
+ * @vdev: NAN vdev
+ * @cookie: NAN function cookie
+ * @nl_portid: cfg80211 nl_portid captured from wdev->owner_nlportid at
+ *             ADD_NAN_FUNCTION time
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS nan_cache_ranging_cookie(struct wlan_objmgr_vdev *vdev,
+				    uint64_t cookie, uint32_t nl_portid);
+
+/**
+ * nan_uncache_ranging_cookie() - remove a cached cookie<->nl_portid entry
+ * @vdev: NAN vdev
+ * @cookie: NAN function cookie to remove
+ *
+ * Also removes any ranging_peer_map entries that reference @cookie, since
+ * they become orphaned once the owning function is deleted.
+ */
+void nan_uncache_ranging_cookie(struct wlan_objmgr_vdev *vdev,
+				uint64_t cookie);
+
+/**
+ * nan_cache_ranging_peer() - cache peer_addr<->cookie at NAN match time
+ * @vdev: NAN vdev
+ * @peer_addr: ranging peer MAC address
+ * @cookie: NAN function cookie the peer's ranging is associated with
+ *
+ * Return: QDF_STATUS
+ */
+QDF_STATUS nan_cache_ranging_peer(struct wlan_objmgr_vdev *vdev,
+				  struct qdf_mac_addr *peer_addr,
+				  uint64_t cookie);
+
+/**
+ * nan_get_ranging_report_cookie_and_portid() - resolve the (cookie,
+ * nl_portid) to use for cfg80211_pmsr_report() given a ranging report's
+ * vdev_id and peer MAC address
+ * @psoc: psoc object
+ * @vdev_id: vdev_id from the ranging report
+ * @peer_addr: dest_mac from the ranging report's peer result
+ * @cookie: [out] resolved NAN function cookie
+ * @nl_portid: [out] resolved nl_portid
+ *
+ * Return: QDF_STATUS_SUCCESS if a mapping was found, error status otherwise
+ */
+QDF_STATUS
+nan_get_ranging_report_cookie_and_portid(struct wlan_objmgr_psoc *psoc,
+					 uint8_t vdev_id,
+					 struct qdf_mac_addr *peer_addr,
+					 uint64_t *cookie, uint32_t *nl_portid);
+
+/**
+ * nan_clear_ranging_cache() - clear all cached ranging correlation entries
+ * for a vdev
+ * @vdev: NAN vdev
+ *
+ * Called on NAN disable, since nan_disable_cleanup() resets discovery state
+ * without destroying the vdev object (which would otherwise free the cache
+ * arrays implicitly).
+ */
+void nan_clear_ranging_cache(struct wlan_objmgr_vdev *vdev);
+#else
+static inline QDF_STATUS
+nan_cache_ranging_cookie(struct wlan_objmgr_vdev *vdev,
+			 uint64_t cookie, uint32_t nl_portid)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+
+static inline void
+nan_uncache_ranging_cookie(struct wlan_objmgr_vdev *vdev, uint64_t cookie)
+{
+}
+
+static inline QDF_STATUS
+nan_cache_ranging_peer(struct wlan_objmgr_vdev *vdev,
+		       struct qdf_mac_addr *peer_addr, uint64_t cookie)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+
+static inline QDF_STATUS
+nan_get_ranging_report_cookie_and_portid(struct wlan_objmgr_psoc *psoc,
+					 uint8_t vdev_id,
+					 struct qdf_mac_addr *peer_addr,
+					 uint64_t *cookie, uint32_t *nl_portid)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+
+static inline void nan_clear_ranging_cache(struct wlan_objmgr_vdev *vdev)
+{
+}
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
+
 #else /* WLAN_FEATURE_NAN */
 static inline QDF_STATUS nan_init(void)
 {
@@ -550,6 +649,40 @@ static inline uint32_t wlan_get_nan_config(struct wlan_objmgr_psoc *psoc)
 {
 	return 0;
 }
+
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+static inline QDF_STATUS
+nan_cache_ranging_cookie(struct wlan_objmgr_vdev *vdev,
+			 uint64_t cookie, uint32_t nl_portid)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+
+static inline void
+nan_uncache_ranging_cookie(struct wlan_objmgr_vdev *vdev, uint64_t cookie)
+{
+}
+
+static inline QDF_STATUS
+nan_cache_ranging_peer(struct wlan_objmgr_vdev *vdev,
+		       struct qdf_mac_addr *peer_addr, uint64_t cookie)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+
+static inline QDF_STATUS
+nan_get_ranging_report_cookie_and_portid(struct wlan_objmgr_psoc *psoc,
+					 uint8_t vdev_id,
+					 struct qdf_mac_addr *peer_addr,
+					 uint64_t *cookie, uint32_t *nl_portid)
+{
+	return QDF_STATUS_E_NOSUPPORT;
+}
+
+static inline void nan_clear_ranging_cache(struct wlan_objmgr_vdev *vdev)
+{
+}
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
 #endif /* WLAN_FEATURE_NAN */
 
 #if defined(WLAN_FEATURE_NAN) && defined(WLAN_FEATURE_11BE_MLO)
@@ -634,4 +767,16 @@ wlan_get_nan_init_dw_time(struct wlan_objmgr_psoc *psoc)
 	return nan_obj->cfg_param.nan_dw_time;
 }
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
+
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+/**
+ * tgt_nan_is_fw_support_ranging_offload() - wrapper API for function
+ * target_if_nan_is_fw_support_ranging_offload()
+ * @psoc: pointer to PSOC object
+ *
+ * Return: true if NAN ranging offload supported by FW otherwise false
+ */
+bool wlan_nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc);
+#endif
+
 #endif /* _WLAN_NAN_API_H_ */

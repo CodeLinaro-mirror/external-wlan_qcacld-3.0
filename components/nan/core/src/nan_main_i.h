@@ -211,6 +211,12 @@ struct nan_psoc_priv_obj {
  *		   connection.
  * @peer_mc_addr_list: Peer multicast address list
  * @num_pasn_peers: Number of NAN PASN peers
+ * @ranging_cookie_map: cookie <-> nl_portid cache, populated at
+ *                       ADD_NAN_FUNCTION time for ranging-required functions
+ * @num_ranging_cookie_entries: number of valid entries in ranging_cookie_map
+ * @ranging_peer_map: peer_addr <-> cookie cache, populated at NAN match time
+ *                     for peers that require ranging
+ * @num_ranging_peer_entries: number of valid entries in ranging_peer_map
  * @is_delete_all_pasn_peer_in_progress: flag to track the deletion of all
  * pasn peers
  * @num_peer_migrated: Number of peers migrated
@@ -224,6 +230,12 @@ struct nan_vdev_priv_obj {
 	uint32_t active_ndp_peers;
 	uint16_t ndp_create_transaction_id;
 	uint16_t ndp_delete_transaction_id;
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+	struct nan_ranging_cookie_entry ranging_cookie_map[NAN_MAX_RANGING_PEERS];
+	uint8_t num_ranging_cookie_entries;
+	struct nan_ranging_peer_entry ranging_peer_map[NAN_MAX_RANGING_PEERS];
+	uint8_t num_ranging_peer_entries;
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
 	uint32_t ndi_delete_rsp_reason;
 	uint32_t ndi_delete_rsp_status;
 	struct qdf_mac_addr primary_peer_mac;
