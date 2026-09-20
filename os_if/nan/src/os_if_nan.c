@@ -3641,6 +3641,22 @@ nan_req->params.request_data_len = 0;
 	return qdf_status_to_os_return(status);
 }
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+static void
+osif_upadte_nan_ranging(struct wlan_objmgr_psoc *psoc,
+		       struct nan_enable_req *nan_req)
+{
+	nan_req->nan_conf.ranging_enabled = wlan_nan_is_ranging_enabled(psoc);
+}
+#else
+static inline void
+osif_upadte_nan_ranging(struct wlan_objmgr_psoc *psoc,
+			struct nan_enable_req *nan_req)
+{
+}
+#endif
+
+
 int os_if_nan_start(struct wlan_objmgr_psoc *psoc,
 		    struct wlan_objmgr_pdev *pdev, uint8_t vdev_id,
 		    struct cfg80211_nan_conf *conf)
@@ -3667,6 +3683,8 @@ int os_if_nan_start(struct wlan_objmgr_psoc *psoc,
 			conf->band_cfgs[NL80211_BAND_5GHZ].chan->center_freq;
 	else
 		nan_req->social_chan_5g_freq = 0;
+
+	osif_upadte_nan_ranging(psoc, nan_req);
 
 	/* Copy from kernel cfg80211_nan_conf to internal nan_conf */
 	os_if_nan_copy_cfg80211_to_internal(&nan_req->nan_conf, conf);
