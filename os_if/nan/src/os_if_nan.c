@@ -44,6 +44,7 @@
 #endif
 
 #define NAN_CMD_MAX_SIZE 2048
+#define FINAL_RANGING_REPORT 2
 
 /* NLA policy */
 const struct nla_policy nan_attr_policy[
@@ -3501,6 +3502,10 @@ os_if_nan_send_ranging_report(struct wlan_objmgr_vdev *vdev,
 
 		cfg80211_pmsr_report(wdev, &request, &pmsr_result,
 				     qdf_mem_malloc_flags());
+		if (report->result_complete_flag == FINAL_RANGING_REPORT)
+			cfg80211_pmsr_complete(wdev, &request,
+					       qdf_mem_malloc_flags());
+
 	}
 }
 
