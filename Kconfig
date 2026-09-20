@@ -1358,6 +1358,10 @@ config WIFI_POS_PASN
 	bool "Enable WIFI_POS_PASN"
 	default n
 
+config CFG80211_NAN_RANGING_SUPPORTED_
+	bool "Enable CFG80211_NAN_RANGING_SUPPORTED"
+	default n
+
 config WINDOW_REG_PLD_LOCK_ENABLE
 	bool "Enable WINDOW_REG_PLD_LOCK_ENABLE"
 	default n
