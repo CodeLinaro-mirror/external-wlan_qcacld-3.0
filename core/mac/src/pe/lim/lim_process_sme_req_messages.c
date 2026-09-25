@@ -4425,6 +4425,37 @@ static inline uint8_t *lim_rebuild_rsnxe_cap(uint8_t *rsnx_ie, uint8_t length,
 }
 
 /*
+ * lim_rsnxe_has_caps() - Check if any Extended RSN capability bit is set
+ *
+ * @rsnxe: full RSNXE (EID + len header)
+ *
+ * All bits of the Extended RSN Capabilities field except the Field Length
+ * subfield (bits 0-3) are capability bits, across all n octets.
+ *
+ * Return: true if at least one capability bit is set
+ */
+static bool lim_rsnxe_has_caps(const uint8_t *rsnxe)
+{
+	const uint8_t *cap;
+	uint8_t cap_len = 0, i;
+
+	cap = wlan_crypto_parse_rsnxe_ie(rsnxe, &cap_len);
+	if (!cap)
+		return false;
+
+	if (cap[0] & ~WLAN_CRYPTO_RSNX_CAP_LEN_MASK)
+		return true;
+
+	/* cap_len is (n - 1), clamped to the element length by the parser */
+	for (i = 1; i <= cap_len; i++) {
+		if (cap[i])
+			return true;
+	}
+
+	return false;
+}
+
+/*
  * lim_append_rsnxe_to_assoc_ie() - Append the new RSNXE to the
  * assoc ie buffer
  *
@@ -4539,15 +4570,6 @@ lim_strip_rsnx_ie(struct mac_context *mac_ctx,
 	if (!rsnxe[SIR_MAC_IE_TYPE_OFFSET] || !rsnxe[SIR_MAC_IE_LEN_OFFSET])
 		goto end;
 
-	/*
-	 * Do not rebuild the RSNXE with length 1, if none of the caps are set
-	 * in the first octet. It leads to the creation of an empty RSNXE.
-	 */
-	if (!(rsnxe[2] & 0xF0)) {
-		pe_debug("None of the caps are set in 1st octet, strip RSNXE");
-		goto end;
-	}
-
 	switch (ap_rsnxe_len) {
 	case 0:
 		/*
@@ -4597,12 +4619,20 @@ rebuild_rsnxe:
 	/* Build the new RSNXE */
 	new_rsnxe = lim_rebuild_rsnxe_cap(rsnxe, len, ap_rsnxe,
 					  ap_rsnxe_len, auth_mode);
-	if (!new_rsnxe) {
-		status = QDF_STATUS_E_FAILURE;
-		goto end;
-	} else if (!new_rsnxe[1]) {
+	if (!new_rsnxe || !new_rsnxe[SIR_MAC_IE_LEN_OFFSET]) {
 		qdf_mem_free(new_rsnxe);
 		status = QDF_STATUS_E_FAILURE;
+		goto end;
+	}
+
+	/*
+	 * Do not send an RSNXE with no capability bits set in the octets
+	 * that survive truncation/mirroring (IEEE 802.11 9.4.2.240).
+	 */
+	if (!lim_rsnxe_has_caps(new_rsnxe)) {
+		pe_debug("No caps set in rebuilt RSNXE (len %d), strip RSNXE",
+			 len);
+		qdf_mem_free(new_rsnxe);
 		goto end;
 	}
 
