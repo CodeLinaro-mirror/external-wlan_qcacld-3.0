@@ -968,6 +968,38 @@ wlan_hdd_pmsr_is_nan_ranging(struct wireless_dev *wdev,
 }
 #endif /* CFG80211_NAN_RANGING_SUPPORTED */
 
+#ifdef CFG80211_NAN_RANGING_SUPPORTED
+static int
+wlan_hdd_pmsr_handle_nan_request(struct hdd_context *hdd_ctx,
+				 struct cfg80211_pmsr_request *req,
+				 uint8_t *vdev_id)
+{
+	struct wlan_objmgr_vdev *nan_vdev;
+
+	if (req->peers[0].ftm.request_type != NL80211_PMSR_FTM_REQ_TYPE_NAN)
+		return -ENOENT;
+
+	nan_vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(
+			hdd_ctx->psoc, QDF_NAN_DISC_MODE, WLAN_NAN_ID);
+	if (!nan_vdev) {
+		wifi_pos_err("nan vdev not found");
+		return -EINVAL;
+	}
+	*vdev_id = wlan_vdev_get_id(nan_vdev);
+	wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
+	wlan_hdd_pmsr_nan_cache_cookies(hdd_ctx, req);
+	return 0;
+}
+#else
+static inline int
+wlan_hdd_pmsr_handle_nan_request(struct hdd_context *hdd_ctx,
+				 struct cfg80211_pmsr_request *req,
+				 uint8_t *vdev_id)
+{
+	return -ENOENT;
+}
+#endif
+
 /**
  * __wlan_hdd_cfg80211_start_pmsr() - Start peer measurement request (inner)
  * @wiphy: Pointer to wiphy
@@ -990,7 +1022,6 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 	struct wmi_rtt_peer_meas_req_cmd_params *params;
 	struct wifi_pos_rtt_meas_req_msg *rtt_msg;
 	struct scheduler_msg msg = {0};
-	struct wlan_objmgr_vdev *nan_vdev;
 	u32 n_peers = req->n_peers;
 	u32 i;
 	int ret;
@@ -1042,17 +1073,9 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 		pd_adapter->pmsr_req.vdev_id = vdev_id;
 		pd_adapter->pmsr_req.nl_port_id = req->nl_portid;
 		pd_adapter->pmsr_req.req_id = (u32)(req->cookie & 0xFFFFFFFF);
-	} else if (req->peers[0].ftm.request_type ==
-		   NL80211_PMSR_FTM_REQ_TYPE_NAN) {
-		nan_vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(
-				hdd_ctx->psoc, QDF_NAN_DISC_MODE, WLAN_NAN_ID);
-		if (!nan_vdev) {
-			wifi_pos_err("nan vdev not found");
-			return -EINVAL;
-		}
-		vdev_id = wlan_vdev_get_id(nan_vdev);
-		wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
-		wlan_hdd_pmsr_nan_cache_cookies(hdd_ctx, req);
+	} else if (wlan_hdd_pmsr_handle_nan_request(hdd_ctx, req,
+						    &vdev_id) == 0) {
+		/* NAN ranging request handled; vdev_id set by helper */
 	} else {
 		wifi_pos_debug("ranging not supported for type %d",
 				req->peers[0].ftm.request_type);
