@@ -29313,14 +29313,42 @@ static void wlan_hdd_update_iface_combination(struct hdd_context *hdd_ctx,
 					 wiphy->iface_combinations);
 }
 
-#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
+#if defined(WLAN_FEATURE_NAN) && defined(CFG80211_NAN_RANGING_SUPPORTED) && \
+	defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
 /**
  * wlan_hdd_set_nan_ranging_cap() - set NAN ranging capability
  * @hdd_ctx: HDD context
  * @nan_caps: pointer to wiphy NAN capabilities
  *
- * Sets nan_caps->ranging_support based on FW capability
- * (WMI_SERVICE_NAN_RANGING_OFFLOAD_SUPPORT).
+ * Sets WIPHY_NAN_FLAGS_RANGING_SUPPORT in nan_caps->flags based on FW
+ * capability. This must be called after nan_caps->flags is assigned from
+ * the device capabilities, otherwise the flag would be overwritten.
+ *
+ * WIPHY_NAN_FLAGS_RANGING_SUPPORT is only present when the kernel has
+ * been updated to include NAN ranging support. Guard with
+ * CFG80211_NAN_RANGING_SUPPORTED until that kernel patch is merged into
+ * the target tree.
+ *
+ * Return: void
+ */
+static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
+					 struct wiphy_nan_capa *nan_caps)
+{
+	bool ranging_supported = nan_is_fw_support_ranging_offload(hdd_ctx->psoc);
+
+	hdd_debug("NAN ranging: fw_support=%d", ranging_supported);
+	if (ranging_supported)
+		nan_caps->flags |= WIPHY_NAN_FLAGS_RANGING_SUPPORT;
+}
+#elif defined(WLAN_FEATURE_NAN) && defined(CFG80211_NAN_RANGING_SUPPORTED) && \
+	defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
+/**
+ * wlan_hdd_set_nan_ranging_cap() - set NAN ranging capability
+ * @hdd_ctx: HDD context
+ * @nan_caps: pointer to wiphy NAN capabilities
+ *
+ * Sets nan_caps->ranging_support and nan_caps->periodic_ranging_support
+ * based on FW capability (WMI_SERVICE_NAN_RANGING_OFFLOAD_SUPPORT).
  *
  * wiphy_nan_capa.ranging_support is only present when the kernel has
  * been updated to include NAN ranging support in struct wiphy_nan_capa.
@@ -29329,7 +29357,6 @@ static void wlan_hdd_update_iface_combination(struct hdd_context *hdd_ctx,
  *
  * Return: void
  */
-#ifdef CFG80211_NAN_RANGING_SUPPORTED
 static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 					 struct wiphy_nan_capa *nan_caps)
 {
@@ -29339,14 +29366,15 @@ static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 	nan_caps->ranging_support = ranging_supported;
 	nan_caps->periodic_ranging_support = ranging_supported;
 }
-#else
+#elif defined(WLAN_FEATURE_NAN)
 static inline void
 wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 			     struct wiphy_nan_capa *nan_caps)
 {
 }
-#endif /* CFG80211_NAN_RANGING_SUPPORTED */
+#endif /* WLAN_FEATURE_NAN && CFG80211_NAN_RANGING_SUPPORTED */
 
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
 /**
  * wlan_hdd_set_nan_cap() - set NAN capabilities in wiphy structure
  * @hdd_ctx: HDD context
@@ -29372,8 +29400,8 @@ static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 		return;
 	}
 
-	wlan_hdd_set_nan_ranging_cap(hdd_ctx, nan_caps);
 	nan_caps->flags = caps.flags;
+	wlan_hdd_set_nan_ranging_cap(hdd_ctx, nan_caps);
 	nan_caps->op_mode = caps.op_mode;
 	nan_caps->n_antennas = caps.n_antennas;
 	nan_caps->max_channel_switch_time = caps.max_channel_switch_time;
@@ -29385,6 +29413,24 @@ static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 	}
 
 	hdd_nan_fill_wiphy_caps(hdd_ctx, nan_caps);
+}
+#elif defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
+/**
+ * wlan_hdd_set_nan_cap() - set NAN capabilities in wiphy structure
+ * @hdd_ctx: HDD context
+ *
+ * In NAN offload mode only the ranging capability is advertised here.
+ *
+ * Return: void
+ */
+static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
+{
+	if (!ucfg_nan_is_fw_support_offload_mode(hdd_ctx->psoc)) {
+		hdd_debug("NAN offload mode not supported");
+		return;
+	}
+
+	wlan_hdd_set_nan_ranging_cap(hdd_ctx, &hdd_ctx->wiphy->nan_capa);
 }
 #else
 static inline void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
