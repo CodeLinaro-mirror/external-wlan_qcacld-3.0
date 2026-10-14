@@ -923,6 +923,23 @@ wlan_hdd_pmsr_nan_cache_cookies(struct hdd_context *hdd_ctx,
 	wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_WIFI_POS_OSIF_ID);
 }
 
+#ifdef FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE
+static void
+wlan_update_nan_min_delta_ftm(
+			const struct cfg80211_pmsr_ftm_request_peer *ftm,
+			struct wmi_rtt_peer_meas_req_peer_params *rtt_req)
+{
+	if (rtt_req->nan_request)
+		rtt_req->min_delta_ftm = ftm->min_delta_ftm;
+}
+#else
+static inline void
+wlan_update_nan_min_delta_ftm(
+			const struct cfg80211_pmsr_ftm_request_peer *ftm,
+			struct wmi_rtt_peer_meas_req_peer_params *rtt_req)
+{}
+#endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
+
 static void
 wlan_update_nan_ranging_params(
 			const struct cfg80211_pmsr_ftm_request_peer *ftm,
@@ -930,6 +947,7 @@ wlan_update_nan_ranging_params(
 {
 	rtt_req->nan_request =
 		(ftm->request_type == NL80211_PMSR_FTM_REQ_TYPE_NAN);
+	wlan_update_nan_min_delta_ftm(ftm, rtt_req);
 }
 
 static bool
