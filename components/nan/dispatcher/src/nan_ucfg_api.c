@@ -2065,7 +2065,9 @@ bool ucfg_nan_is_fw_support_offload_mode(struct wlan_objmgr_psoc *psoc)
 }
 #endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE && WLAN_FEATURE_NAN */
 
-#if defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE) && defined(WLAN_FEATURE_NAN)
+#if (defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE) || \
+     defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)) && \
+    defined(WLAN_FEATURE_NAN)
 #ifdef CFG80211_NAN_RANGING_SUPPORTED
 bool nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
 {
@@ -2073,4 +2075,4 @@ bool nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
 }
 #endif
 
-#endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE && WLAN_FEATURE_NAN */
+#endif /* (OFFLOAD_MODE || STANDARD_MODE) && WLAN_FEATURE_NAN */

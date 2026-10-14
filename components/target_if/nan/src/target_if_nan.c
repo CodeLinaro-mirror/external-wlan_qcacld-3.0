@@ -2394,7 +2394,7 @@ static inline void
 target_if_nan_deregister_ranging_report_cb(struct wlan_objmgr_psoc *psoc)
 {
 }
-#endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE && WIFI_POS_CONVERGED */
+#endif /* CFG80211_NAN_RANGING_SUPPORTED */
 
 #ifdef CFG80211_NAN_RANGING_SUPPORTED
 static QDF_STATUS
