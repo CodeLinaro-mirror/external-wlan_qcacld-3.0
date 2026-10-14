@@ -163,6 +163,17 @@ bool wlan_is_nan_std_mode_enabled(struct wlan_objmgr_psoc *psoc) {
        return tgt_nan_is_fw_support_standard_mode(psoc);
 }
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE && WLAN_FEATURE_NAN */
+
+#if defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE) && defined(WLAN_FEATURE_NAN)
+/**
+ * tgt_nan_is_fw_support_offload_mode() - wrapper API for function
+ * target_if_nan_is_fw_support_offload_mode()
+ * @psoc: pointer to PSOC object
+ *
+ * Return: true if NAN offload mode supported by FW otherwise false
+ */
+bool tgt_nan_is_fw_support_offload_mode(struct wlan_objmgr_psoc *psoc);
+#endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE && WLAN_FEATURE_NAN */
 #else
 static inline
 enum nan_datapath_state wlan_nan_get_ndi_state(struct wlan_objmgr_vdev *vdev)

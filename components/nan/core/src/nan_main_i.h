@@ -703,5 +703,16 @@ QDF_STATUS nan_del_sta(struct nan_del_sta_params *params);
  */
 bool nan_is_fw_support_ap_assisted_dfs(struct wlan_objmgr_psoc *psoc);
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
+
+#if defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
+/**
+ * nan_is_fw_support_offload_mode() - wrapper API for function
+ * tgt_nan_is_fw_support_offload_mode()
+ * @psoc: pointer to PSOC object
+ *
+ * Return: true if NAN offload mode supported by FW otherwise false
+ */
+bool nan_is_fw_support_offload_mode(struct wlan_objmgr_psoc *psoc);
+#endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE */
 #endif /* _WLAN_NAN_MAIN_I_H_ */
 #endif /* WLAN_FEATURE_NAN */

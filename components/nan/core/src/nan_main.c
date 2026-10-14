@@ -4171,3 +4171,10 @@ bool nan_is_fw_support_ap_assisted_dfs(struct wlan_objmgr_psoc *psoc)
 	return tgt_nan_is_fw_support_ap_assisted_dfs(psoc);
 }
 #endif /* FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
+
+#if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
+bool nan_is_fw_support_offload_mode(struct wlan_objmgr_psoc *psoc)
+{
+	return tgt_nan_is_fw_support_offload_mode(psoc);
+}
+#endif /* FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE */

@@ -2266,6 +2266,19 @@ target_if_nan_deregister_standard_mode_events(struct wlan_objmgr_psoc *psoc)
 #endif /* WLAN_FEATURE_NAN && FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE */
 
 #if defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
+bool target_if_nan_is_fw_support_offload_mode(struct wlan_objmgr_psoc *psoc)
+{
+	wmi_unified_t wmi_handle = lmac_get_wmi_unified_hdl(psoc);
+
+	if (!wmi_handle) {
+		target_if_err("wmi_handle is null");
+		return false;
+	}
+
+	return wmi_service_enabled(wmi_handle,
+				   wmi_service_nan_offload_mode_support);
+}
+
 #ifdef CFG80211_NAN_RANGING_SUPPORTED
 bool target_if_nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
 {
