@@ -132,6 +132,13 @@ static struct wifi_pos_legacy_ops wifi_pos_ops = {
 QDF_STATUS
 wifi_pos_register_legacy_ops(struct wlan_objmgr_psoc *psoc)
 {
+	mlme_info("__DEBUG__: registering wifi_pos legacy ops: pasn_peer_create %d pasn_peer_delete %d pasn_vdev_delete_resume %d get_rsta_11az_ranging_cap %d get_rsta_sec_ltf_cap %d",
+		  !!wifi_pos_ops.pasn_peer_create_cb,
+		  !!wifi_pos_ops.pasn_peer_delete_cb,
+		  !!wifi_pos_ops.pasn_vdev_delete_resume_cb,
+		  !!wifi_pos_ops.get_rsta_11az_ranging_cap,
+		  !!wifi_pos_ops.get_rsta_sec_ltf_cap);
+
 	return wifi_pos_set_legacy_ops(psoc, &wifi_pos_ops);
 }
 

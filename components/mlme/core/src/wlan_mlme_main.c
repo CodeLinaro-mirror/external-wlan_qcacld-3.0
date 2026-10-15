@@ -3884,6 +3884,13 @@ mlme_init_wifi_pos_11az_config(struct wlan_objmgr_psoc *psoc,
 	uint32_t rsta_11az_ranging_enabled =
 				cfg_get(psoc, CFG_RESPONDER_11AZ_SUPPORT);
 
+	mlme_legacy_info("__DEBUG__: wifi_pos INI cached: enable_responder_11az_support=0x%x (ntb %d tb %d) responder_secure_ltf=%d",
+			 rsta_11az_ranging_enabled,
+			 !!(rsta_11az_ranging_enabled &
+			    CFG_RESPONDER_11AZ_NTB_SUPPORT),
+			 !!(rsta_11az_ranging_enabled &
+			    CFG_RESPONDER_11AZ_TB_SUPPORT),
+			 rsta_sec_ltf_enabled);
 	wifi_pos_set_rsta_11az_ranging_cap(rsta_11az_ranging_enabled);
 	wifi_pos_set_rsta_sec_ltf_cap(rsta_sec_ltf_enabled);
 }
@@ -3891,7 +3898,9 @@ mlme_init_wifi_pos_11az_config(struct wlan_objmgr_psoc *psoc,
 static inline void
 mlme_init_wifi_pos_11az_config(struct wlan_objmgr_psoc *psoc,
 			       struct wlan_mlme_wifi_pos_cfg *wifi_pos_cfg)
-{}
+{
+	mlme_legacy_info("__DEBUG__: wifi_pos 11az INI not cached, WIFI_POS_CONVERGED or WLAN_FEATURE_RTT_11AZ_SUPPORT not built");
+}
 #endif
 
 static void mlme_init_wifi_pos_cfg(struct wlan_objmgr_psoc *psoc,
