@@ -3400,6 +3400,10 @@ os_if_nan_send_ranging_report(struct wlan_objmgr_vdev *vdev,
 	}
 	wdev = osif_priv->wdev;
 
+	osif_info("__DEBUG__: NAN ranging report to cfg80211: vdev_id %u req_id %u num_peers %u complete_flag %u",
+		  report->vdev_id, report->req_id, report->num_peers,
+		  report->result_complete_flag);
+
 	for (i = 0; i < report->num_peers; i++) {
 		struct wifi_pos_peer_meas_result *res = &report->peer_result[i];
 		struct cfg80211_pmsr_request request = {0};
@@ -3412,9 +3416,9 @@ os_if_nan_send_ranging_report(struct wlan_objmgr_vdev *vdev,
 				wlan_vdev_get_psoc(vdev), report->vdev_id,
 				&res->peer_mac, &cookie, &nl_portid);
 		if (QDF_IS_STATUS_ERROR(status)) {
-			osif_debug("No cached ranging cookie for peer "
-				   QDF_MAC_ADDR_FMT,
-				   QDF_MAC_ADDR_REF(res->peer_mac.bytes));
+			osif_info("__DEBUG__: No cached ranging cookie for peer "
+				  QDF_MAC_ADDR_FMT" status %d, report dropped",
+				  QDF_MAC_ADDR_REF(res->peer_mac.bytes), status);
 			continue;
 		}
 
@@ -3494,11 +3498,11 @@ os_if_nan_send_ranging_report(struct wlan_objmgr_vdev *vdev,
 
 		pmsr_result.ftm.is_delayed_lmr = res->is_delayed_lmr;
 
-		osif_debug("NAN ranging report sent to kernel: vdev_id=%u peer="QDF_MAC_ADDR_FMT" cookie=0x%llx nl_portid=%u status=%u final=%u dist_avg_mm=%llu",
-			   report->vdev_id,
-			   QDF_MAC_ADDR_REF(res->peer_mac.bytes), cookie,
-			   nl_portid, pmsr_result.status, pmsr_result.final,
-			   res->dist_avg_mm);
+		osif_info("__DEBUG__: NAN ranging report sent to kernel: vdev_id=%u peer="QDF_MAC_ADDR_FMT" cookie=0x%llx nl_portid=%u status=%u final=%u dist_avg_mm=%llu",
+			  report->vdev_id,
+			  QDF_MAC_ADDR_REF(res->peer_mac.bytes), cookie,
+			  nl_portid, pmsr_result.status, pmsr_result.final,
+			  res->dist_avg_mm);
 
 		cfg80211_pmsr_report(wdev, &request, &pmsr_result,
 				     qdf_mem_malloc_flags());
@@ -3652,12 +3656,15 @@ osif_upadte_nan_ranging(struct wlan_objmgr_psoc *psoc,
 		       struct nan_enable_req *nan_req)
 {
 	nan_req->nan_conf.ranging_enabled = wlan_nan_is_ranging_enabled(psoc);
+	osif_info("__DEBUG__: NAN enable: ranging_enabled %d",
+		  nan_req->nan_conf.ranging_enabled);
 }
 #else
 static inline void
 osif_upadte_nan_ranging(struct wlan_objmgr_psoc *psoc,
 			struct nan_enable_req *nan_req)
 {
+	osif_info("__DEBUG__: CFG80211_NAN_RANGING_SUPPORTED not built, NAN enable without ranging");
 }
 #endif
 

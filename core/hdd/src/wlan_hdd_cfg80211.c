@@ -29336,9 +29336,11 @@ static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 {
 	bool ranging_supported = nan_is_fw_support_ranging_offload(hdd_ctx->psoc);
 
-	hdd_debug("NAN ranging: fw_support=%d", ranging_supported);
 	if (ranging_supported)
 		nan_caps->flags |= WIPHY_NAN_FLAGS_RANGING_SUPPORT;
+
+	hdd_info("__DEBUG__: NAN ranging cap: fw_support=%d wiphy nan flags=0x%x",
+		 ranging_supported, nan_caps->flags);
 }
 #elif defined(WLAN_FEATURE_NAN) && defined(CFG80211_NAN_RANGING_SUPPORTED) && \
 	defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
@@ -29362,15 +29364,17 @@ static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 {
 	bool ranging_supported = nan_is_fw_support_ranging_offload(hdd_ctx->psoc);
 
-	hdd_debug("NAN ranging offload: fw_support=%d", ranging_supported);
 	nan_caps->ranging_support = ranging_supported;
 	nan_caps->periodic_ranging_support = ranging_supported;
+
+	hdd_info("__DEBUG__: NAN ranging offload cap: fw_support=%d", ranging_supported);
 }
 #elif defined(WLAN_FEATURE_NAN)
 static inline void
 wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 			     struct wiphy_nan_capa *nan_caps)
 {
+	hdd_info("__DEBUG__: CFG80211_NAN_RANGING_SUPPORTED not built or no NAN mode, NAN ranging not advertised");
 }
 #endif /* WLAN_FEATURE_NAN && CFG80211_NAN_RANGING_SUPPORTED */
 
@@ -29389,7 +29393,7 @@ static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 	uint32_t size;
 
 	if (!ucfg_nan_is_fw_support_standard_mode(hdd_ctx->psoc)) {
-		hdd_debug("NAN standard mode not supported");
+		hdd_info("__DEBUG__: NAN standard mode not supported by FW, NAN/ranging caps not set");
 		return;
 	}
 
@@ -29426,7 +29430,7 @@ static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 {
 	if (!ucfg_nan_is_fw_support_offload_mode(hdd_ctx->psoc)) {
-		hdd_debug("NAN offload mode not supported");
+		hdd_info("__DEBUG__: NAN offload mode not supported by FW, NAN ranging caps not set");
 		return;
 	}
 

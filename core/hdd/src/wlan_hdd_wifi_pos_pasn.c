@@ -853,6 +853,9 @@ wlan_hdd_process_rtt_meas_req_msg(struct scheduler_msg *msg)
 
 	req = msg->bodyptr;
 	status = wifi_pos_send_rtt_peer_meas_req(req->psoc, req->params);
+	wifi_pos_notice("__DEBUG__: RTT peer meas req sent: req_id %u vdev_id %u n_peers %u status %d",
+			req->params->req_id, req->params->vdev_id,
+			req->params->n_peers, status);
 	if (QDF_IS_STATUS_ERROR(status))
 		hdd_err("Failed to send RTT peer meas req: %d", status);
 
@@ -931,6 +934,10 @@ wlan_update_nan_min_delta_ftm(
 {
 	if (rtt_req->nan_request)
 		rtt_req->min_delta_ftm = ftm->min_delta_ftm;
+
+	wifi_pos_notice("__DEBUG__: NAN min_delta_ftm %u (x100us, request_type %d, nan_request %d)",
+			rtt_req->min_delta_ftm, ftm->request_type,
+			rtt_req->nan_request);
 }
 #else
 static inline void
@@ -947,6 +954,8 @@ wlan_update_nan_ranging_params(
 {
 	rtt_req->nan_request =
 		(ftm->request_type == NL80211_PMSR_FTM_REQ_TYPE_NAN);
+	wifi_pos_notice("__DEBUG__: PMSR peer request_type %d -> nan_request %d",
+			ftm->request_type, rtt_req->nan_request);
 	wlan_update_nan_min_delta_ftm(ftm, rtt_req);
 }
 
@@ -1005,6 +1014,8 @@ wlan_hdd_pmsr_handle_nan_request(struct hdd_context *hdd_ctx,
 	}
 	*vdev_id = wlan_vdev_get_id(nan_vdev);
 	wlan_objmgr_vdev_release_ref(nan_vdev, WLAN_NAN_ID);
+	wifi_pos_notice("__DEBUG__: NAN ranging request: nan vdev_id %u cookie 0x%llx nl_portid %u n_peers %u",
+			*vdev_id, req->cookie, req->nl_portid, req->n_peers);
 	wlan_hdd_pmsr_nan_cache_cookies(hdd_ctx, req);
 	return 0;
 }
@@ -1050,6 +1061,11 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 	if (ret)
 		return ret;
 
+	wifi_pos_notice("__DEBUG__: start_pmsr: wdev iftype %d n_peers %u req_type %d cookie 0x%llx nl_portid %u",
+			wdev->iftype, n_peers,
+			n_peers ? req->peers[0].ftm.request_type : -1,
+			req->cookie, req->nl_portid);
+
 	if (policy_mgr_get_connection_count_with_mlo(hdd_ctx->psoc) > 1) {
 		wifi_pos_err("PMSR not allowed when concurrency exists");
 		return -EAGAIN;
@@ -1094,7 +1110,11 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 	} else if (wlan_hdd_pmsr_handle_nan_request(hdd_ctx, req,
 						    &vdev_id) == 0) {
 		/* NAN ranging request handled; vdev_id set by helper */
+		wifi_pos_notice("__DEBUG__: NAN ranging request accepted, vdev_id %u",
+				vdev_id);
 	} else {
+		wifi_pos_notice("__DEBUG__: request not handled as PD or NAN ranging, req_type %d vdev_id %u (ranging not compiled in, or no NAN vdev)",
+				req->peers[0].ftm.request_type, vdev_id);
 		wifi_pos_debug("ranging not supported for type %d",
 				req->peers[0].ftm.request_type);
 	}
@@ -1217,6 +1237,13 @@ static int __wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 		wifi_pos_debug("nominal_time:%d meas_per_aw:%d aw_dur:%d suppress_results:%d",
 			       p->nominal_time, p->measurements_per_aw,
 			       p->aw_duration, p->suppress_range_results);
+		wifi_pos_notice("__DEBUG__: peer[%u] "QDF_MAC_ADDR_FMT" freq %d bw %d pd_req %d nan_req %d tb %d ntb %d ftms_per_burst %d burst_period %d min_time %d max_time %d",
+				i, QDF_MAC_ADDR_REF(p->dest_mac), p->ch_freq,
+				p->ch_width, p->pd_request, p->nan_request,
+				p->tb_ranging, p->ntb_ranging,
+				p->ftms_per_burst, p->burst_period,
+				p->min_time_between_measurements,
+				p->max_time_between_measurements);
 	}
 
 	if (pd_adapter && params->mac_addr_randomization) {
@@ -1306,6 +1333,7 @@ int wlan_hdd_cfg80211_start_pmsr(struct wiphy *wiphy,
 	}
 
 	if (wlan_hdd_pmsr_is_nan_ranging(wdev, req)) {
+		wifi_pos_notice("__DEBUG__: start_pmsr: NAN ranging request on NAN wdev");
 		errno = osif_vdev_sync_wdev_op_start(drv_wdev, &vdev_sync);
 	} else {
 		sta_adapter = hdd_get_adapter(hdd_ctx, QDF_STA_MODE);
@@ -1457,6 +1485,9 @@ static void __wlan_hdd_cfg80211_abort_pmsr(struct wiphy *wiphy,
 	cancel_msg->psoc = psoc;
 	cancel_msg->req_id = (u32)(req->cookie & 0xFFFFFFFF);
 	cancel_msg->vdev_id = vdev_id;
+	wifi_pos_notice("__DEBUG__: abort_pmsr: nan_ranging %d req_id %u vdev_id %u cookie 0x%llx",
+			wlan_hdd_pmsr_is_nan_ranging(wdev, req),
+			cancel_msg->req_id, vdev_id, req->cookie);
 
 	msg.bodyptr = cancel_msg;
 	msg.callback = wlan_hdd_process_rtt_meas_cancel_msg;

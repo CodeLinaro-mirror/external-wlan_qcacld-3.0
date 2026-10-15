@@ -1779,6 +1779,7 @@ int target_if_nan_join_cluster_event_handler(ol_scn_t scn, uint8_t *data,
 bool target_if_nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
 {
 	wmi_unified_t wmi_handle = lmac_get_wmi_unified_hdl(psoc);
+	bool supported;
 
 	if (!wmi_handle) {
 		target_if_err("wmi_handle is null");
@@ -1789,8 +1790,12 @@ bool target_if_nan_is_fw_support_ranging_offload(struct wlan_objmgr_psoc *psoc)
 	 * FW doesn't advertise the NAN ranging offload service in standard
 	 * mode, use the standard mode service instead.
 	 */
-	return wmi_service_enabled(wmi_handle,
-				   wmi_service_nan_standard_mode_support);
+	supported = wmi_service_enabled(wmi_handle,
+					wmi_service_nan_standard_mode_support);
+	target_if_info("__DEBUG__: NAN ranging FW cap (std mode service) = %d",
+		       supported);
+
+	return supported;
 }
 #endif
 
@@ -2321,6 +2326,10 @@ target_if_nan_ranging_report_ev_handler(struct wlan_objmgr_psoc *psoc,
 		return QDF_STATUS_E_INVAL;
 	}
 
+	target_if_info("__DEBUG__: NAN ranging report: vdev_id %u req_id %u num_peers %u complete_flag %u",
+		       report->vdev_id, report->req_id, report->num_peers,
+		       report->result_complete_flag);
+
 	nan_psoc_obj = nan_get_psoc_priv_obj(psoc);
 	if (!nan_psoc_obj) {
 		target_if_err("nan_psoc_obj is null");
@@ -2367,6 +2376,7 @@ target_if_nan_register_ranging_report_cb(struct wlan_objmgr_psoc *psoc)
 
 	rx_ops->wifi_pos_rx_ops.wifi_pos_nan_ranging_report_cb =
 			target_if_nan_ranging_report_ev_handler;
+	target_if_info("__DEBUG__: NAN ranging report cb registered in wifi_pos rx_ops");
 }
 
 /**

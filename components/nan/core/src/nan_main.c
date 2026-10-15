@@ -3153,8 +3153,8 @@ QDF_STATUS nan_cache_ranging_cookie(struct wlan_objmgr_vdev *vdev,
 			nan_vdev_priv->ranging_cookie_map[i].in_use = true;
 			nan_vdev_priv->num_ranging_cookie_entries++;
 			qdf_spin_unlock_bh(&nan_vdev_priv->lock);
-			nan_debug("Cached ranging cookie=0x%llx nl_portid=%u",
-				  cookie, nl_portid);
+			nan_info("__DEBUG__: Cached ranging cookie=0x%llx nl_portid=%u",
+				 cookie, nl_portid);
 			return QDF_STATUS_SUCCESS;
 		}
 	}
@@ -3197,7 +3197,7 @@ void nan_uncache_ranging_cookie(struct wlan_objmgr_vdev *vdev, uint64_t cookie)
 	}
 
 	qdf_spin_unlock_bh(&nan_vdev_priv->lock);
-	nan_debug("Uncached ranging cookie=0x%llx", cookie);
+	nan_info("__DEBUG__: Uncached ranging cookie=0x%llx", cookie);
 }
 
 QDF_STATUS nan_cache_ranging_peer(struct wlan_objmgr_vdev *vdev,
@@ -3235,8 +3235,8 @@ QDF_STATUS nan_cache_ranging_peer(struct wlan_objmgr_vdev *vdev,
 			nan_vdev_priv->ranging_peer_map[i].in_use = true;
 			nan_vdev_priv->num_ranging_peer_entries++;
 			qdf_spin_unlock_bh(&nan_vdev_priv->lock);
-			nan_debug("Cached ranging peer="QDF_MAC_ADDR_FMT" cookie=0x%llx",
-				  QDF_MAC_ADDR_REF(peer_addr->bytes), cookie);
+			nan_info("__DEBUG__: Cached ranging peer="QDF_MAC_ADDR_FMT" cookie=0x%llx",
+				 QDF_MAC_ADDR_REF(peer_addr->bytes), cookie);
 			return QDF_STATUS_SUCCESS;
 		}
 	}
