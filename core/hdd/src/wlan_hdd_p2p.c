@@ -1733,13 +1733,20 @@ hdd_find_adapter_for_nan_oui_frames(struct hdd_context *hdd_ctx,
 	if (!qdf_mem_cmp(dest_addr, P2P_MC_ADDR, P2P_MC_ADDR_SIZE) ||
 	    !qdf_mem_cmp(dest_addr, USD_ADDR, USD_ADDR_SIZE)) {
 		adapter = hdd_get_usd_adapter(hdd_ctx);
-		if (!adapter)
-			return NULL;
+		if (adapter) {
+			hdd_debug("USD adapter found for dest_addr:" QDF_MAC_ADDR_FMT,
+				  QDF_MAC_ADDR_REF(dest_addr));
+			return adapter;
+		}
+		/*
+		 * No USD adapter. USD_ADDR is the same prefix as the NAN
+		 * network ID matched by hdd_compare_nan_address(), so fall
+		 * through to the NAN discovery lookup instead of dropping
+		 * plain NAN SDFs.
+		 */
+	}
 
-		hdd_debug("USD adapter found for dest_addr:" QDF_MAC_ADDR_FMT,
-			  QDF_MAC_ADDR_REF(dest_addr));
-		return adapter;
-	} else if (hdd_compare_nan_address(hdd_ctx, dest_addr)) {
+	if (hdd_compare_nan_address(hdd_ctx, dest_addr)) {
 		adapter = hdd_get_adapter(hdd_ctx, QDF_NAN_DISC_MODE);
 		if (!adapter) {
 			hdd_debug("adapter is null");
