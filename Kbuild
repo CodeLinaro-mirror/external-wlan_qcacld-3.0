@@ -3641,7 +3641,7 @@ ifeq ($(findstring yes, $(found)), yes)
 ccflags-y += -DCFG80211_REMAIN_ON_CHANNEL_WITH_SRC_MAC
 endif
 
-found = $(shell if grep -qF "(*add_key)(struct wiphy *wiphy, struct wireless_dev *wdev," $(srctree)/include/net/cfg80211.h; then echo "yes" ;else echo "no" ;fi; # ) )
+found = $(shell if grep -q "add_key[^a-z_]*struct wiphy \*wiphy, struct wireless_dev" $(srctree)/include/net/cfg80211.h; then echo "yes" ;else echo "no" ;fi;)
 ifeq ($(findstring yes, $(found)), yes)
 ccflags-y += -DCFG80211_KEY_INSTALL_SUPPORT_ON_WDEV
 endif
