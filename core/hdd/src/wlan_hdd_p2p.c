@@ -1878,16 +1878,23 @@ hdd_find_adapter_for_nan_oui_frames(struct hdd_context *hdd_ctx,
 	if (!qdf_mem_cmp(dest_addr, P2P_MC_ADDR, P2P_MC_ADDR_SIZE) ||
 	    !qdf_mem_cmp(dest_addr, USD_ADDR, USD_ADDR_SIZE)) {
 		adapter = hdd_get_usd_adapter(hdd_ctx);
-		if (!adapter) {
-			hdd_deliver_nan_oui_frame_to_mcast_registrants(
-				hdd_ctx, frm_len, pb_frames, sub_type,
-				rx_freq, rx_rssi, rx_flags);
-			return NULL;
+		if (adapter) {
+			hdd_debug("USD adapter found for dest_addr:" QDF_MAC_ADDR_FMT,
+				  QDF_MAC_ADDR_REF(dest_addr));
+			return adapter;
 		}
 
-		hdd_debug("USD adapter found for dest_addr:" QDF_MAC_ADDR_FMT,
-			  QDF_MAC_ADDR_REF(dest_addr));
-		return adapter;
+		/*
+		 * No USD adapter. Deliver the frame to every adapter that
+		 * registered for it. USD_ADDR is the same prefix as the NAN
+		 * network ID matched by hdd_compare_nan_address(), so when no
+		 * registrant took the frame, fall through to the NAN discovery
+		 * lookup instead of dropping plain NAN SDFs.
+		 */
+		if (hdd_deliver_nan_oui_frame_to_mcast_registrants(
+					hdd_ctx, frm_len, pb_frames, sub_type,
+					rx_freq, rx_rssi, rx_flags))
+			return NULL;
 	}
 
 	if (hdd_compare_nan_address(hdd_ctx, dest_addr)) {
