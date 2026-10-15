@@ -29314,35 +29314,6 @@ static void wlan_hdd_update_iface_combination(struct hdd_context *hdd_ctx,
 }
 
 #if defined(WLAN_FEATURE_NAN) && defined(CFG80211_NAN_RANGING_SUPPORTED) && \
-	defined(FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE)
-/**
- * wlan_hdd_set_nan_ranging_cap() - set NAN ranging capability
- * @hdd_ctx: HDD context
- * @nan_caps: pointer to wiphy NAN capabilities
- *
- * Sets WIPHY_NAN_FLAGS_RANGING_SUPPORT in nan_caps->flags based on FW
- * capability. This must be called after nan_caps->flags is assigned from
- * the device capabilities, otherwise the flag would be overwritten.
- *
- * WIPHY_NAN_FLAGS_RANGING_SUPPORT is only present when the kernel has
- * been updated to include NAN ranging support. Guard with
- * CFG80211_NAN_RANGING_SUPPORTED until that kernel patch is merged into
- * the target tree.
- *
- * Return: void
- */
-static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
-					 struct wiphy_nan_capa *nan_caps)
-{
-	bool ranging_supported = nan_is_fw_support_ranging_offload(hdd_ctx->psoc);
-
-	if (ranging_supported)
-		nan_caps->flags |= WIPHY_NAN_FLAGS_RANGING_SUPPORT;
-
-	hdd_info("__DEBUG__: NAN ranging cap: fw_support=%d wiphy nan flags=0x%x",
-		 ranging_supported, nan_caps->flags);
-}
-#elif defined(WLAN_FEATURE_NAN) && defined(CFG80211_NAN_RANGING_SUPPORTED) && \
 	defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
 /**
  * wlan_hdd_set_nan_ranging_cap() - set NAN ranging capability
@@ -29364,10 +29335,9 @@ static void wlan_hdd_set_nan_ranging_cap(struct hdd_context *hdd_ctx,
 {
 	bool ranging_supported = nan_is_fw_support_ranging_offload(hdd_ctx->psoc);
 
-	nan_caps->ranging_support = ranging_supported;
-	nan_caps->periodic_ranging_support = ranging_supported;
-
 	hdd_info("__DEBUG__: NAN ranging offload cap: fw_support=%d", ranging_supported);
+	if (ranging_supported)
+		nan_caps->flags |= WIPHY_NAN_FLAGS_RANGING_SUPPORT;
 }
 #elif defined(WLAN_FEATURE_NAN)
 static inline void
