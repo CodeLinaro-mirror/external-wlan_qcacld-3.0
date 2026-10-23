@@ -3662,6 +3662,15 @@ CONFIG_MLO_SAP_LINK_REMOVAL := y
 endif
 endif
 
+found = $(shell if grep -qwF "NL80211_PMSR_FTM_REQ_TYPE_NAN" $(srctree)/include/uapi/linux/nl80211.h; then echo yes; else echo no; fi;)
+ifeq ($(CONFIG_WIFI_POS_PASN), y)
+ifneq ($(filter y,$(CONFIG_FEATURE_WLAN_SUPPORT_NAN_STANDARD_MODE) $(CONFIG_FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)),)
+ifeq ($(findstring yes, $(found)), yes)
+CONFIG_CFG80211_NAN_RANGING_SUPPORTED ?= y
+endif
+endif
+endif
+
 ifeq (qca_cld3, $(WLAN_WEAR_CHIPSET))
 	ccflags-y += -DWLAN_WEAR_CHIPSET
 endif
