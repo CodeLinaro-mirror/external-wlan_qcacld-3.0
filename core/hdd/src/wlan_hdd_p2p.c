@@ -1810,7 +1810,7 @@ hdd_deliver_nan_oui_frame_to_mcast_registrants(struct hdd_context *hdd_ctx,
 
 	hdd_for_each_adapter_dev_held_safe(hdd_ctx, adapter, next_adapter,
 					   dbgid) {
-		if (!adapter->dev || !(adapter->dev->flags & IFF_UP))
+		if (!adapter->dev)
 			goto next_adapt;
 
 		if (!(adapter->mgmt_frame_mcast_stypes & BIT(sub_type)))
