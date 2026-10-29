@@ -36,6 +36,9 @@
 #include "wlan_osif_request_manager.h"
 #include <wlan_mlme_main.h>
 #include "wlan_mlme_api.h"
+#include <wlan_crypto_global_api.h>
+#include <cds_utils.h>
+#include <wlan_cmn_ieee80211.h>
 #include "wifi_pos_api.h"
 #include <wlan_cm_api.h>
 #include <wlan_mlo_mgr_sta.h>
@@ -1763,6 +1766,8 @@ static QDF_STATUS p2p_populate_rmf_field(struct tx_action_context *tx_ctx,
 	uint32_t frame_len;
 	struct p2p_soc_priv_obj *p2p_soc_obj;
 	uint8_t action_category;
+	bool group_addr;
+	bool nan_group_protected;
 
 	p2p_soc_obj = tx_ctx->p2p_soc_obj;
 
@@ -1783,6 +1788,15 @@ static QDF_STATUS p2p_populate_rmf_field(struct tx_action_context *tx_ctx,
 	 * to get the actual action category we need to ignore the MSB.
 	 */
 	action_category = action_hdr->action_category & 0x7f;
+	group_addr =
+		qdf_is_macaddr_group((struct qdf_mac_addr *)wh->i_addr1) ||
+		qdf_is_macaddr_broadcast((struct qdf_mac_addr *)wh->i_addr1);
+	nan_group_protected = group_addr &&
+		action_category == ACTION_CATEGORY_PROTECTED_DUAL_OF_PUBLIC_ACTION &&
+		action_hdr->action_code == PUB_ACTION_VENDOR_SPECIFIC &&
+		*size >= sizeof(*wh) + sizeof(*action_hdr) + 4 &&
+		is_nan_oui((uint8_t *)(action_hdr + 1));
+
 	if (!wlan_mgmt_is_rmf_mgmt_action_frame(action_category)) {
 		p2p_debug("non rmf act frame 0x%x category %x",
 			  tx_ctx->frame_info.sub_type,
@@ -1790,8 +1804,9 @@ static QDF_STATUS p2p_populate_rmf_field(struct tx_action_context *tx_ctx,
 		return QDF_STATUS_SUCCESS;
 	}
 
-	if (!p2p_soc_obj->p2p_cb.is_mgmt_protected(
-		tx_ctx->vdev_id, wh->i_addr1)) {
+	if (!nan_group_protected && !group_addr &&
+	    !p2p_soc_obj->p2p_cb.is_mgmt_protected(
+		    tx_ctx->vdev_id, wh->i_addr1)) {
 		/*
 		 * For a generic PASN peer (pre-association, no PE session),
 		 * is_mgmt_protected returns false even though the key is
@@ -1827,8 +1842,7 @@ static QDF_STATUS p2p_populate_rmf_field(struct tx_action_context *tx_ctx,
 			return QDF_STATUS_SUCCESS;
 		}
 	}
-	if (!qdf_is_macaddr_group((struct qdf_mac_addr *)wh->i_addr1) &&
-	    !qdf_is_macaddr_broadcast((struct qdf_mac_addr *)wh->i_addr1)) {
+	if (!group_addr) {
 		uint8_t mic_len, mic_hdr_len, pdev_id;
 
 		pdev_id =
@@ -1873,6 +1887,90 @@ static QDF_STATUS p2p_populate_rmf_field(struct tx_action_context *tx_ctx,
 		 * check permission fault, set a flag to do bi-direction DMA
 		 * map, normal tx unmap is enough for this case.
 		 */
+		QDF_NBUF_CB_TX_DMA_BI_MAP(pkt) = 1;
+	} else if (nan_group_protected) {
+		struct wlan_objmgr_vdev *vdev;
+		struct wlan_crypto_key *igtk;
+		enum wlan_crypto_cipher_type igtk_cipher;
+		int8_t igtk_idx;
+		uint16_t mmie_size;
+
+		/* NAN multicast Protected Dual frames use the local IGTK. */
+		vdev = wlan_objmgr_get_vdev_by_id_from_psoc(
+				p2p_soc_obj->soc, tx_ctx->vdev_id, WLAN_P2P_ID);
+		if (!vdev) {
+			p2p_err("Failed to get vdev for group RMF frame");
+			return QDF_STATUS_E_INVAL;
+		}
+
+		/* Only the NAN discovery vdev carries the NAN IGTK */
+		if (wlan_vdev_mlme_get_opmode(vdev) != QDF_NAN_DISC_MODE) {
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+			return QDF_STATUS_SUCCESS;
+		}
+
+		/* The NAN vdev can retain the local IGTK in software even when
+		 * firmware key installation is unavailable. Use that key's cipher
+		 * rather than the vdev management-cipher bitmap for sizing. */
+		igtk_idx = wlan_crypto_get_default_key_idx(vdev, true);
+		if (igtk_idx < 0 || igtk_idx >= WLAN_CRYPTO_MAXIGTKKEYIDX) {
+			p2p_err("Invalid NAN IGTK index %d", igtk_idx);
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+			return QDF_STATUS_E_INVAL;
+		}
+
+		igtk = wlan_crypto_get_key(vdev, wh->i_addr1,
+					   WLAN_CRYPTO_MAXKEYIDX + igtk_idx);
+		if (!igtk) {
+			p2p_err("No NAN IGTK key present");
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+			return QDF_STATUS_E_INVAL;
+		}
+
+		/* Management keys do not populate cipher_table. The cipher type
+		 * supplied by cfg80211 is stored directly in the key object. */
+		igtk_cipher = igtk->cipher_type;
+		if (igtk_cipher == WLAN_CRYPTO_CIPHER_AES_CMAC)
+			mmie_size = cds_get_mmie_size();
+		else if (igtk_cipher == WLAN_CRYPTO_CIPHER_AES_CMAC_256 ||
+			  igtk_cipher == WLAN_CRYPTO_CIPHER_AES_GMAC ||
+			  igtk_cipher == WLAN_CRYPTO_CIPHER_AES_GMAC_256)
+			mmie_size = cds_get_gmac_mmie_size();
+		else {
+			p2p_err("Unsupported NAN IGTK cipher %d", igtk_cipher);
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+			return QDF_STATUS_E_INVAL;
+		}
+
+		if (!mmie_size) {
+			p2p_err("Invalid NAN IGTK MMIE size");
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+			return QDF_STATUS_E_INVAL;
+		}
+
+		frame_len = *size + mmie_size;
+		status = p2p_packet_alloc((uint16_t)frame_len,
+					  (void **)&frame, &pkt);
+		if (status != QDF_STATUS_SUCCESS) {
+			p2p_err("Failed to allocate %d bytes for group RMF frame.",
+				frame_len);
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+			return QDF_STATUS_E_NOMEM;
+		}
+
+		qdf_mem_copy(frame, *ppbuf, *size);
+		if (!wlan_crypto_add_mmie(vdev, frame, *size)) {
+			p2p_err("Failed to attach group MMIE");
+			qdf_nbuf_free(pkt);
+			wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+			return QDF_STATUS_E_FAILURE;
+		}
+
+		wlan_objmgr_vdev_release_ref(vdev, WLAN_P2P_ID);
+		qdf_nbuf_free(*ppkt);
+		*ppbuf = frame;
+		*ppkt = pkt;
+		*size = frame_len;
 		QDF_NBUF_CB_TX_DMA_BI_MAP(pkt) = 1;
 	}
 
