@@ -626,6 +626,29 @@ static void hdd_nan_merge_he_strict(const struct ieee80211_sta_he_cap *he2,
 				he6->he_cap_elem.phy_cap_info[i];
 	}
 
+	/*
+	 * Channel width bits are band specific, so intersecting them with the
+	 * 2.4 GHz band clears them. NAN uses 20 MHz on 2.4 GHz and at most
+	 * 80 MHz on 5/6 GHz: advertise 40/80 MHz if every enabled 5/6 GHz
+	 * band supports it.
+	 */
+	out->he_cap_elem.phy_cap_info[0] &=
+		~(IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_IN_2G |
+		  IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G |
+		  IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G |
+		  IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_80PLUS80_MHZ_IN_5G);
+	if ((v5 || v6) &&
+	    (!v5 || (he5->he_cap_elem.phy_cap_info[0] &
+		     IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G)) &&
+	    (!v6 || (he6->he_cap_elem.phy_cap_info[0] &
+		     IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G)))
+		out->he_cap_elem.phy_cap_info[0] |=
+			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G;
+
+	/* PPE thresholds are not advertised */
+	out->he_cap_elem.phy_cap_info[6] &=
+		~IEEE80211_HE_PHY_CAP6_PPE_THRESHOLD_PRESENT;
+
 	/* Merge MCS maps per 2-bit NSS field */
 	out->he_mcs_nss_supp.rx_mcs_80 = hdd_nan_he_merge_mcs_map(
 		v2 ? he2->he_mcs_nss_supp.rx_mcs_80 : 0, v2,
@@ -773,19 +796,45 @@ static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
 	copy_phy = QDF_MIN((uint32_t)sizeof(eht->eht_cap_elem.phy_cap_info), 9U);
 	qdf_mem_copy(eht->eht_cap_elem.phy_cap_info, payload + 2, copy_phy);
 
+	/* NAN schedules use at most 80 MHz; PPE thresholds not advertised */
+	eht->eht_cap_elem.phy_cap_info[0] &=
+		~IEEE80211_EHT_PHY_CAP0_320MHZ_IN_6GHZ;
+	eht->eht_cap_elem.phy_cap_info[5] &=
+		~IEEE80211_EHT_PHY_CAP5_PPE_THRESHOLD_PRESENT;
+
 	/*
 	 * MCS/NSS support: Populate from the dot11f EHT cap struct directly.
-	 * NAN social channels are 20 MHz-only (2.4 GHz), so always fill the
-	 * only_20mhz subfields. When 5/6 GHz NAN is also enabled, additionally
-	 * fill the bw._80 and bw._160 fields. Both field sets overlap in the
-	 * union, but only_20mhz (4 bytes) is a superset layout that covers
-	 * the mandatory 20 MHz NSS map that non-AP peers (e.g. BRCM) inspect.
-	 * Zeroing these fields (the old code) caused NSS=0 in the NDP Response
-	 * IE, which prevented BRCM from negotiating a valid EHT data rate.
+	 * The map format follows the merged HE channel width set: the
+	 * <= 80 MHz map when HE advertises 40/80 MHz, else the 20 MHz-only
+	 * non-AP STA map. Zeroing these fields (the old code) caused NSS=0 in
+	 * the NDP Response IE, which prevented BRCM from negotiating a valid
+	 * EHT data rate.
 	 */
 	qdf_mem_zero(&eht->eht_mcs_nss_supp, sizeof(eht->eht_mcs_nss_supp));
 
-	/* 20 MHz-only Non-AP STA EHT MCS Map (always present for NAN) */
+	/* PPE thresholds: Not advertised for merged NAN PHY */
+	qdf_mem_zero(eht->eht_ppe_thres, sizeof(eht->eht_ppe_thres));
+
+	if (hdd_ctx->nan_caps.he.he_cap_elem.phy_cap_info[0] &
+	    IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G) {
+		eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs9_max_nss =
+			(cfg->eht_cap.bw_le_80_rx_max_nss_for_mcs_0_to_9 & 0x0f) |
+			((cfg->eht_cap.bw_le_80_tx_max_nss_for_mcs_0_to_9 << 4) & 0xf0);
+		eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs11_max_nss =
+			(cfg->eht_cap.bw_le_80_rx_max_nss_for_mcs_10_and_11 & 0x0f) |
+			((cfg->eht_cap.bw_le_80_tx_max_nss_for_mcs_10_and_11 << 4) & 0xf0);
+		eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs13_max_nss =
+			(cfg->eht_cap.bw_le_80_rx_max_nss_for_mcs_12_and_13 & 0x0f) |
+			((cfg->eht_cap.bw_le_80_tx_max_nss_for_mcs_12_and_13 << 4) & 0xf0);
+
+		hdd_debug("NAN EHT MCS/NSS (<=80MHz): mcs0-9=0x%02x mcs10-11=0x%02x mcs12-13=0x%02x (rx_nss[3:0] tx_nss[7:4])",
+			  eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs9_max_nss,
+			  eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs11_max_nss,
+			  eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs13_max_nss);
+		return;
+	}
+
+	/* 20 MHz-only Non-AP STA EHT MCS Map */
 	eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs7_max_nss =
 		(cfg->eht_cap.bw_20_rx_max_nss_for_mcs_0_to_7 & 0x0f) |
 		((cfg->eht_cap.bw_20_tx_max_nss_for_mcs_0_to_7 << 4) & 0xf0);
@@ -804,9 +853,6 @@ static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
 		  eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs9_max_nss,
 		  eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs11_max_nss,
 		  eht->eht_mcs_nss_supp.only_20mhz.rx_tx_mcs13_max_nss);
-
-	/* PPE thresholds: Not advertised for merged NAN PHY */
-	qdf_mem_zero(eht->eht_ppe_thres, sizeof(eht->eht_ppe_thres));
 }
 #else
 static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,

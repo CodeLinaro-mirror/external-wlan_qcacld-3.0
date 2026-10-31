@@ -4205,6 +4205,21 @@ static uint32_t os_if_nan_extract_peer_caps(struct station_parameters *params,
                                    params->link_sta_params.he_capa, he_capa_len);
         }
 
+	/* HE 6 GHz Band Capabilities, needed for NDL schedules on 6 GHz */
+	if (params->link_sta_params.he_6ghz_capa &&
+	    len + 2 + 1 + sizeof(*params->link_sta_params.he_6ghz_capa) <=
+	    max_len) {
+		*buf++ = WLAN_EID_EXTENSION;
+		*buf++ = 1 + sizeof(*params->link_sta_params.he_6ghz_capa);
+		*buf++ = WLAN_EID_EXT_HE_6GHZ_CAPA;
+		qdf_mem_copy(buf, params->link_sta_params.he_6ghz_capa,
+			     sizeof(*params->link_sta_params.he_6ghz_capa));
+		buf += sizeof(*params->link_sta_params.he_6ghz_capa);
+		len += 2 + 1 + sizeof(*params->link_sta_params.he_6ghz_capa);
+		osif_debug("HE 6 GHz capa 0x%04x",
+			   le16_to_cpu(params->link_sta_params.he_6ghz_capa->capa));
+	}
+
         if (eht_capa &&
             eht_capa_len >= sizeof(struct ieee80211_eht_cap_elem_fixed)) {
                 /* Extended IE: EID(1) + LEN(1) + EXT_ID(1) + payload */
