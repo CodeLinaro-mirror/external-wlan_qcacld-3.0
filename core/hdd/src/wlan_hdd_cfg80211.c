@@ -29438,6 +29438,14 @@ static void wlan_hdd_set_nan_cap(struct hdd_context *hdd_ctx)
 		nan_caps->assisted_dfs = 1;
 	}
 
+#if defined(CONFIG_BAND_6GHZ) && (defined(CFG80211_6GHZ_BAND_SUPPORTED) || \
+	(KERNEL_VERSION(5, 4, 0) <= LINUX_VERSION_CODE))
+	/* 6 GHz band is registered only if FW, INI and dot11 mode allow it */
+	if (hdd_ctx->wiphy->bands[HDD_NL80211_BAND_6GHZ] &&
+	    !ucfg_get_disable_6g_nan(hdd_ctx->psoc))
+		hdd_ctx->wiphy->nan_supported_bands |= BIT(NL80211_BAND_6GHZ);
+#endif
+
 	hdd_nan_fill_wiphy_caps(hdd_ctx, nan_caps);
 }
 #elif defined(WLAN_FEATURE_NAN) && defined(FEATURE_WLAN_SUPPORT_NAN_OFFLOAD_MODE)
