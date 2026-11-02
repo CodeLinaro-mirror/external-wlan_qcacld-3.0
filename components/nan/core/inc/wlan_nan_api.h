@@ -330,6 +330,20 @@ void wlan_set_warmup_timer(struct wlan_objmgr_psoc *psoc, uint32_t value);
 uint32_t wlan_get_warmup_timer(struct wlan_objmgr_psoc *psoc);
 
 /**
+ * wlan_nan_cache_test_config() - Cache a NAN test config value from userspace
+ * @psoc: pointer to psoc object
+ * @param: test config param, one of nan_test_conf_change_param
+ * @value: value of the param
+ *
+ * The value is sent to firmware once, at the point where it is needed.
+ *
+ * Return: None
+ */
+void wlan_nan_cache_test_config(struct wlan_objmgr_psoc *psoc,
+				enum nan_test_conf_change_param param,
+				uint32_t value);
+
+/**
  * nan_set_ndi_state() - Set NDI state
  * @vdev: vdev context
  * @state: state

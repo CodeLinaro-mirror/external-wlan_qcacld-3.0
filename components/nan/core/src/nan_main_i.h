@@ -167,6 +167,11 @@ struct nan_cfg_params {
  * @num_ndp_peers: Num of existing NDP peers
  * @warmup_timer_value: NAN WarmUp timer value in seconds, cached from
  *  userspace to be used when starting a NAN cluster
+ * @test_conf_pending: bitmap of nan_test_conf_change_param values that were
+ *  cached from userspace and are not yet sent to firmware
+ * @cluster_start_time: cached cluster start time (TSF)
+ * @random_factor: cached NAN random factor (0-255)
+ * @mp_change_timeout: cached master preference change timeout
  */
 struct nan_psoc_priv_obj {
 	qdf_spinlock_t lock;
@@ -193,8 +198,27 @@ struct nan_psoc_priv_obj {
 	struct qdf_mac_addr ndp_peer_mac_addr[MAX_NDP_PEERS];
 	uint8_t num_ndp_peers;
 	uint32_t warmup_timer_value;
+	uint32_t test_conf_pending;
+	uint32_t cluster_start_time;
+	uint32_t random_factor;
+	uint32_t mp_change_timeout;
 	void *ndp_peer_create_ctx;
 };
+
+/**
+ * nan_take_pending_test_config() - Get and clear cached NAN test config
+ * @psoc: pointer to psoc object
+ * @mask: bitmap of nan_test_conf_change_param values to take
+ * @req: test config request to fill the taken values in
+ *
+ * Fills the cached values selected by @mask that are pending, and marks them
+ * as sent, so that each value configured by userspace is used only once.
+ *
+ * Return: bitmap of the values filled in @req
+ */
+uint32_t nan_take_pending_test_config(struct wlan_objmgr_psoc *psoc,
+				      uint32_t mask,
+				      struct nan_test_config_req *req);
 
 /**
  * struct nan_vdev_priv_obj - nan private vdev obj

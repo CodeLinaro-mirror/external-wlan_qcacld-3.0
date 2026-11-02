@@ -210,10 +210,17 @@ struct nan_change_conf_req {
 /**
  * enum nan_test_conf_change_param - bitmap flags for nan_test_config_req
  * @NAN_TEST_CONF_CHANGE_NAN_AVAIL_DELAY: DFS avail-update delay param changed
+ * @NAN_TEST_CONF_CHANGE_CLUSTER_START_TIME: cluster start time param changed
+ * @NAN_TEST_CONF_CHANGE_RANDOM_FACTOR: random factor param changed
+ * @NAN_TEST_CONF_CHANGE_MP_CHANGE_TIMEOUT: master preference change timeout
+ *	param changed
  * @NAN_TEST_CONF_CHANGE_LOCAL_ULW_CONFIG: @nan_test_config_req.local_ulw valid
  */
 enum nan_test_conf_change_param {
 	NAN_TEST_CONF_CHANGE_NAN_AVAIL_DELAY = 0x00000001,
+	NAN_TEST_CONF_CHANGE_CLUSTER_START_TIME = 0x00000002,
+	NAN_TEST_CONF_CHANGE_RANDOM_FACTOR = 0x00000004,
+	NAN_TEST_CONF_CHANGE_MP_CHANGE_TIMEOUT = 0x00000008,
 	NAN_TEST_CONF_CHANGE_LOCAL_ULW_CONFIG = 0x00000010,
 };
 
@@ -245,6 +252,9 @@ struct nan_local_ulw_config {
  * @vdev_id: vdev id of the NAN management interface
  * @nan_test_conf_change_bitmap: bitmap of changed params (@nan_test_conf_change_param)
  * @nan_dfs_delay_nan_avail_update: DFS evacuation delay for NAN avail update (ms)
+ * @cluster_start_time: cluster start time (TSF) to use when starting a cluster
+ * @random_factor: NAN random factor (0-255) to use when starting a cluster
+ * @mp_change_timeout: time before FW applies a new master preference
  * @local_ulw: local ULW config, valid if
  *	%NAN_TEST_CONF_CHANGE_LOCAL_ULW_CONFIG is set in the bitmap
  */
@@ -253,6 +263,9 @@ struct nan_test_config_req {
 	uint8_t vdev_id;
 	uint32_t nan_test_conf_change_bitmap;
 	uint32_t nan_dfs_delay_nan_avail_update;
+	uint32_t cluster_start_time;
+	uint32_t random_factor;
+	uint32_t mp_change_timeout;
 	struct nan_local_ulw_config local_ulw;
 };
 

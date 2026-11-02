@@ -2984,6 +2984,44 @@ static QDF_STATUS nan_discovery_disable_req(struct nan_disable_req *req)
 	return tx_ops->nan_discovery_req_tx(req, NAN_DISABLE_REQ);
 }
 
+/**
+ * nan_send_pending_test_config() - Send cached NAN test config to firmware
+ * @psoc: psoc object
+ * @vdev_id: NAN discovery vdev id
+ * @mask: bitmap of nan_test_conf_change_param values to send
+ * @tx_ops: NAN tx ops
+ *
+ * The test config values are configured by userspace on any interface and
+ * possibly before the NAN discovery vdev is created, so they are cached and
+ * sent on the NAN discovery vdev at the point where firmware needs them.
+ * Each cached value is sent once.
+ *
+ * Return: None
+ */
+static void nan_send_pending_test_config(struct wlan_objmgr_psoc *psoc,
+					 uint8_t vdev_id, uint32_t mask,
+					 struct wlan_nan_tx_ops *tx_ops)
+{
+	struct nan_test_config_req test_req = {0};
+	QDF_STATUS status;
+
+	if (!nan_is_fw_support_standard_mode(psoc))
+		return;
+
+	test_req.nan_test_conf_change_bitmap =
+			nan_take_pending_test_config(psoc, mask, &test_req);
+	if (!test_req.nan_test_conf_change_bitmap)
+		return;
+
+	test_req.psoc = psoc;
+	test_req.vdev_id = vdev_id;
+
+	status = tx_ops->nan_discovery_req_tx(&test_req, NAN_TEST_CONFIG_REQ);
+	if (QDF_IS_STATUS_ERROR(status))
+		nan_err("vdev %d: failed to send test config 0x%x, status %d",
+			vdev_id, test_req.nan_test_conf_change_bitmap, status);
+}
+
 static QDF_STATUS nan_discovery_enable_req(struct nan_enable_req *req)
 {
 	struct nan_psoc_priv_obj *psoc_nan_obj;
@@ -3016,6 +3054,17 @@ static QDF_STATUS nan_discovery_enable_req(struct nan_enable_req *req)
 		return QDF_STATUS_E_NULL_VALUE;
 	}
 
+	/*
+	 * The cluster start time and random factor are used by FW when
+	 * starting a cluster, and the enable also carries a master preference.
+	 * Send the pending test config before enabling.
+	 */
+	nan_send_pending_test_config(req->psoc, req->vdev_id,
+				     NAN_TEST_CONF_CHANGE_CLUSTER_START_TIME |
+				     NAN_TEST_CONF_CHANGE_RANDOM_FACTOR |
+				     NAN_TEST_CONF_CHANGE_MP_CHANGE_TIMEOUT,
+				     tx_ops);
+
 	return tx_ops->nan_discovery_req_tx(req, NAN_ENABLE_REQ);
 }
 
@@ -3038,6 +3087,16 @@ static QDF_STATUS nan_discovery_change_conf_req(
 	}
 
 	nan_err("__DEBUG__");
+
+	/*
+	 * The random factor and the master preference change timeout can be
+	 * configured after NAN is enabled. Send them before FW applies the
+	 * next config, which may carry a new master preference.
+	 */
+	nan_send_pending_test_config(req->psoc, req->vdev_id,
+				     NAN_TEST_CONF_CHANGE_RANDOM_FACTOR |
+				     NAN_TEST_CONF_CHANGE_MP_CHANGE_TIMEOUT,
+				     tx_ops);
 
 	return tx_ops->nan_discovery_req_tx(req, NAN_CHANGE_CONF_REQ);
 }

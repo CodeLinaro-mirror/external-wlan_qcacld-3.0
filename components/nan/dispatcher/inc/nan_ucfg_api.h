@@ -594,6 +594,18 @@ bool ucfg_get_disable_6g_nan(struct wlan_objmgr_psoc *psoc);
 void ucfg_nan_set_warmup_timer(struct wlan_objmgr_psoc *psoc, uint32_t value);
 
 /**
+ * ucfg_nan_cache_test_config() - Cache a NAN test config value from userspace
+ * @psoc: pointer to psoc object
+ * @param: test config param, one of nan_test_conf_change_param
+ * @value: value of the param
+ *
+ * Return: None
+ */
+void ucfg_nan_cache_test_config(struct wlan_objmgr_psoc *psoc,
+				enum nan_test_conf_change_param param,
+				uint32_t value);
+
+/**
  * ucfg_is_mlo_sta_nan_ndi_allowed()- Get support for MLO STA +
  * NAN Disc + NDI concurrency
  * @psoc: pointer to psoc object

@@ -10145,6 +10145,12 @@ wlan_hdd_wifi_test_config_policy[
 			.type = NLA_U16},
 		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_ULW_CONFIG] = {
 			.type = NLA_NESTED},
+		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_RANDOM_FACTOR] = {
+			.type = NLA_U8},
+		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_TSF] = {
+			.type = NLA_U32},
+		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_MASTER_PREFERENCE_TIMEOUT] = {
+			.type = NLA_U32},
 
 };
 
@@ -19133,6 +19139,39 @@ BTM_REQ_RESP_DONE:
 		ret_val = hdd_nan_set_local_ulw_config(hdd_ctx, tb[cmd_id]);
 		if (ret_val)
 			goto send_err;
+	}
+
+	cmd_id = QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_RANDOM_FACTOR;
+	if (tb[cmd_id]) {
+		uint8_t random_factor = nla_get_u8(tb[cmd_id]);
+
+		hdd_debug("NAN random factor: %u", random_factor);
+		ucfg_nan_cache_test_config(
+				hdd_ctx->psoc,
+				NAN_TEST_CONF_CHANGE_RANDOM_FACTOR,
+				random_factor);
+	}
+
+	cmd_id = QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_TSF;
+	if (tb[cmd_id]) {
+		uint32_t tsf = nla_get_u32(tb[cmd_id]);
+
+		hdd_debug("NAN cluster start time (TSF): %u", tsf);
+		ucfg_nan_cache_test_config(
+				hdd_ctx->psoc,
+				NAN_TEST_CONF_CHANGE_CLUSTER_START_TIME, tsf);
+	}
+
+	cmd_id =
+	    QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_MASTER_PREFERENCE_TIMEOUT;
+	if (tb[cmd_id]) {
+		uint32_t mp_timeout = nla_get_u32(tb[cmd_id]);
+
+		hdd_debug("NAN master preference timeout: %u", mp_timeout);
+		ucfg_nan_cache_test_config(
+				hdd_ctx->psoc,
+				NAN_TEST_CONF_CHANGE_MP_CHANGE_TIMEOUT,
+				mp_timeout);
 	}
 
 	if (update_sme_cfg)

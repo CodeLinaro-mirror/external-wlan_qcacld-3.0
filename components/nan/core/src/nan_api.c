@@ -577,6 +577,63 @@ uint32_t wlan_get_warmup_timer(struct wlan_objmgr_psoc *psoc)
 	return nan_obj->warmup_timer_value;
 }
 
+void wlan_nan_cache_test_config(struct wlan_objmgr_psoc *psoc,
+				enum nan_test_conf_change_param param,
+				uint32_t value)
+{
+	struct nan_psoc_priv_obj *nan_obj = nan_get_psoc_priv_obj(psoc);
+
+	if (!nan_obj) {
+		nan_err("nan psoc priv object is NULL");
+		return;
+	}
+
+	qdf_spin_lock_bh(&nan_obj->lock);
+	switch (param) {
+	case NAN_TEST_CONF_CHANGE_CLUSTER_START_TIME:
+		nan_obj->cluster_start_time = value;
+		break;
+	case NAN_TEST_CONF_CHANGE_RANDOM_FACTOR:
+		nan_obj->random_factor = value;
+		break;
+	case NAN_TEST_CONF_CHANGE_MP_CHANGE_TIMEOUT:
+		nan_obj->mp_change_timeout = value;
+		break;
+	default:
+		qdf_spin_unlock_bh(&nan_obj->lock);
+		nan_err("Unsupported test config param 0x%x", param);
+		return;
+	}
+	nan_obj->test_conf_pending |= param;
+	qdf_spin_unlock_bh(&nan_obj->lock);
+}
+
+uint32_t nan_take_pending_test_config(struct wlan_objmgr_psoc *psoc,
+				      uint32_t mask,
+				      struct nan_test_config_req *req)
+{
+	struct nan_psoc_priv_obj *nan_obj = nan_get_psoc_priv_obj(psoc);
+	uint32_t pending;
+
+	if (!nan_obj) {
+		nan_err("nan psoc priv object is NULL");
+		return 0;
+	}
+
+	qdf_spin_lock_bh(&nan_obj->lock);
+	pending = nan_obj->test_conf_pending & mask;
+	if (pending & NAN_TEST_CONF_CHANGE_CLUSTER_START_TIME)
+		req->cluster_start_time = nan_obj->cluster_start_time;
+	if (pending & NAN_TEST_CONF_CHANGE_RANDOM_FACTOR)
+		req->random_factor = nan_obj->random_factor;
+	if (pending & NAN_TEST_CONF_CHANGE_MP_CHANGE_TIMEOUT)
+		req->mp_change_timeout = nan_obj->mp_change_timeout;
+	nan_obj->test_conf_pending &= ~pending;
+	qdf_spin_unlock_bh(&nan_obj->lock);
+
+	return pending;
+}
+
 QDF_STATUS nan_set_ndi_state(struct wlan_objmgr_vdev *vdev,
 			     enum nan_datapath_state state,
 			     const char *func)

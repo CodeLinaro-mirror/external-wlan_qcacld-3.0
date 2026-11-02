@@ -53,6 +53,13 @@ void ucfg_nan_set_warmup_timer(struct wlan_objmgr_psoc *psoc, uint32_t value)
 	wlan_set_warmup_timer(psoc, value);
 }
 
+void ucfg_nan_cache_test_config(struct wlan_objmgr_psoc *psoc,
+				enum nan_test_conf_change_param param,
+				uint32_t value)
+{
+	wlan_nan_cache_test_config(psoc, param, value);
+}
+
 QDF_STATUS ucfg_nan_psoc_open(struct wlan_objmgr_psoc *psoc)
 {
 	return nan_cfg_psoc_open(psoc);
