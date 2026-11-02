@@ -210,9 +210,33 @@ struct nan_change_conf_req {
 /**
  * enum nan_test_conf_change_param - bitmap flags for nan_test_config_req
  * @NAN_TEST_CONF_CHANGE_NAN_AVAIL_DELAY: DFS avail-update delay param changed
+ * @NAN_TEST_CONF_CHANGE_LOCAL_ULW_CONFIG: @nan_test_config_req.local_ulw valid
  */
 enum nan_test_conf_change_param {
 	NAN_TEST_CONF_CHANGE_NAN_AVAIL_DELAY = 0x00000001,
+	NAN_TEST_CONF_CHANGE_LOCAL_ULW_CONFIG = 0x00000010,
+};
+
+/**
+ * struct nan_local_ulw_config - NAN local ULW test configuration
+ * @chan_avail_valid: true if @chan_avail is present
+ * @chan_avail: channel availability (0 or 1) for the OTA ULW Control field
+ * @duration: ULW duration in microseconds
+ * @period: ULW period in microseconds
+ * @countdown: ULW count-down value
+ * @tsf_offset: TSF start-time offset in microseconds
+ * @ndp_chan_freq_valid: true if @ndp_chan_freq is present
+ * @ndp_chan_freq: negotiated NDP channel center frequency in MHz
+ */
+struct nan_local_ulw_config {
+	bool chan_avail_valid;
+	uint8_t chan_avail;
+	uint32_t duration;
+	uint32_t period;
+	uint8_t countdown;
+	uint32_t tsf_offset;
+	bool ndp_chan_freq_valid;
+	uint32_t ndp_chan_freq;
 };
 
 /**
@@ -221,12 +245,15 @@ enum nan_test_conf_change_param {
  * @vdev_id: vdev id of the NAN management interface
  * @nan_test_conf_change_bitmap: bitmap of changed params (@nan_test_conf_change_param)
  * @nan_dfs_delay_nan_avail_update: DFS evacuation delay for NAN avail update (ms)
+ * @local_ulw: local ULW config, valid if
+ *	%NAN_TEST_CONF_CHANGE_LOCAL_ULW_CONFIG is set in the bitmap
  */
 struct nan_test_config_req {
 	struct wlan_objmgr_psoc *psoc;
 	uint8_t vdev_id;
 	uint32_t nan_test_conf_change_bitmap;
 	uint32_t nan_dfs_delay_nan_avail_update;
+	struct nan_local_ulw_config local_ulw;
 };
 
 /*
@@ -601,6 +628,20 @@ struct nan_cluster_event {
 struct nan_dfs_channel_availability_ind {
 	uint32_t vdev_id;
 	uint32_t status;
+};
+
+/**
+ * struct nan_local_ulw_notif - NAN local ULW notification event
+ * @vdev_id: NAN discovery (NMI) vdev identifier
+ * @ulw_len: length of @ulw in bytes
+ * @ulw: one or more concatenated OTA Unaligned Schedule attributes, each
+ *	including its 3-byte attribute header. Points into the WMI event
+ *	buffer and is valid only for the duration of the event handler.
+ */
+struct nan_local_ulw_notif {
+	uint32_t vdev_id;
+	uint32_t ulw_len;
+	const uint8_t *ulw;
 };
 #endif
 
@@ -1382,6 +1423,9 @@ struct nan_callbacks {
 	void (*os_if_nan_dfs_channel_availability_handler)(
 			struct wlan_objmgr_vdev *vdev,
 			struct nan_dfs_channel_availability_ind *event);
+	void (*os_if_nan_local_ulw_update_handler)(
+			struct wlan_objmgr_vdev *vdev,
+			struct nan_local_ulw_notif *event);
 #endif
 	void (*ucfg_nan_request_process_cb)(void *cookie);
 	int (*ndi_open)(const char *iface_name, bool is_add_virtual_iface);

@@ -38,6 +38,7 @@
 #include "os_if_nan.h"
 #include "spatial_reuse_api.h"
 #include "wlan_nan_api.h"
+#include "wlan_cfg80211.h"
 #include "spatial_reuse_ucfg_api.h"
 #include <cdp_txrx_ctrl.h>
 #include "sme_nan_datapath.h"
@@ -192,6 +193,101 @@ void hdd_nan_vdev_destroy(struct wlan_objmgr_psoc *psoc)
 
 	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
 	hdd_vdev_destroy(link_info);
+}
+
+static const struct nla_policy
+hdd_nan_ulw_config_policy[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_MAX + 1] = {
+	[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_ULW_CONTROL] = {
+		.type = NLA_FLAG},
+	[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_CHANNEL_AVAILABILITY] = {
+		.type = NLA_U8},
+	[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_DURATION] = {
+		.type = NLA_U32},
+	[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_PERIOD] = {
+		.type = NLA_U32},
+	[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_COUNTDOWN] = {
+		.type = NLA_U8},
+	[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_TSF_OFFSET] = {
+		.type = NLA_U32},
+	[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_NDP_CHANNEL_FREQ] = {
+		.type = NLA_U32},
+};
+
+int hdd_nan_set_local_ulw_config(struct hdd_context *hdd_ctx,
+				 struct nlattr *ulw_attr)
+{
+	struct nlattr *tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_MAX + 1];
+	struct nan_test_config_req req = {0};
+	struct nan_local_ulw_config *ulw = &req.local_ulw;
+	QDF_STATUS status;
+
+	if (wlan_cfg80211_nla_parse_nested(
+			tb, QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_MAX,
+			ulw_attr, hdd_nan_ulw_config_policy)) {
+		hdd_err("Invalid NAN ULW config attributes");
+		return -EINVAL;
+	}
+
+	if (!tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_DURATION] ||
+	    !tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_PERIOD] ||
+	    !tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_COUNTDOWN] ||
+	    !tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_TSF_OFFSET]) {
+		hdd_err("Mandatory NAN ULW config attribute missing");
+		return -EINVAL;
+	}
+
+	if (tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_CHANNEL_AVAILABILITY]) {
+		ulw->chan_avail = nla_get_u8(
+		    tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_CHANNEL_AVAILABILITY]);
+		if (ulw->chan_avail > 1) {
+			hdd_err("Invalid channel availability %u",
+				ulw->chan_avail);
+			return -EINVAL;
+		}
+		ulw->chan_avail_valid = true;
+	}
+
+	if (tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_NDP_CHANNEL_FREQ]) {
+		ulw->ndp_chan_freq = nla_get_u32(
+		    tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_NDP_CHANNEL_FREQ]);
+		ulw->ndp_chan_freq_valid = true;
+	}
+
+	ulw->duration = nla_get_u32(
+			tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_DURATION]);
+	ulw->period = nla_get_u32(
+			tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_PERIOD]);
+	ulw->countdown = nla_get_u8(
+			tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_COUNTDOWN]);
+	ulw->tsf_offset = nla_get_u32(
+			tb[QCA_WLAN_VENDOR_ATTR_NAN_ULW_CONFIG_TSF_OFFSET]);
+
+	if (!ucfg_nan_is_fw_support_standard_mode(hdd_ctx->psoc)) {
+		hdd_err("NAN standard mode not supported");
+		return -EOPNOTSUPP;
+	}
+
+	if (!ucfg_is_nan_disc_active(hdd_ctx->psoc)) {
+		hdd_err("NAN discovery not active");
+		return -EINVAL;
+	}
+
+	hdd_debug("NAN local ULW: chan_avail %d/%u dur %u period %u cnt %u tsf_off %u freq %d/%u",
+		  ulw->chan_avail_valid, ulw->chan_avail, ulw->duration,
+		  ulw->period, ulw->countdown, ulw->tsf_offset,
+		  ulw->ndp_chan_freq_valid, ulw->ndp_chan_freq);
+
+	/* The NAN component sets the NMI vdev id for the request */
+	req.psoc = hdd_ctx->psoc;
+	req.nan_test_conf_change_bitmap = NAN_TEST_CONF_CHANGE_LOCAL_ULW_CONFIG;
+
+	status = ucfg_nan_discovery_req(&req, NAN_TEST_CONFIG_REQ);
+	if (QDF_IS_STATUS_ERROR(status)) {
+		hdd_err("Failed to send NAN local ULW config");
+		return qdf_status_to_os_return(status);
+	}
+
+	return 0;
 }
 #endif
 

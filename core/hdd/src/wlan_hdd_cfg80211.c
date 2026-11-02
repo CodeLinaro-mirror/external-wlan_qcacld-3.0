@@ -10143,6 +10143,8 @@ wlan_hdd_wifi_test_config_policy[
 			.type = NLA_U16},
 		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_DELAY_AVAIL_UPDATE] = {
 			.type = NLA_U16},
+		[QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_ULW_CONFIG] = {
+			.type = NLA_NESTED},
 
 };
 
@@ -19124,6 +19126,13 @@ BTM_REQ_RESP_DONE:
 			ret_val = qdf_status_to_os_return(status);
 			goto send_err;
 		}
+	}
+
+	cmd_id = QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_ULW_CONFIG;
+	if (tb[cmd_id]) {
+		ret_val = hdd_nan_set_local_ulw_config(hdd_ctx, tb[cmd_id]);
+		if (ret_val)
+			goto send_err;
 	}
 
 	if (update_sme_cfg)

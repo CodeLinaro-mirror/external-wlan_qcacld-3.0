@@ -552,6 +552,14 @@ void nan_register_nan_vdev_destroy_cb(struct nan_psoc_priv_obj *psoc_obj,
 {
 	psoc_obj->cb_obj.nan_vdev_destroy_cb = cb_obj->nan_vdev_destroy_cb;
 }
+
+static inline
+void nan_register_local_ulw_cb(struct nan_psoc_priv_obj *psoc_obj,
+			       struct nan_callbacks *cb_obj)
+{
+	psoc_obj->cb_obj.os_if_nan_local_ulw_update_handler =
+				cb_obj->os_if_nan_local_ulw_update_handler;
+}
 #else
 static inline
 void nan_regiser_dw_notif_cb(struct nan_psoc_priv_obj *psoc_obj,
@@ -568,6 +576,12 @@ void nan_regiser_cluster_event_cb(struct nan_psoc_priv_obj *psoc_obj,
 static inline
 void nan_register_nan_vdev_destroy_cb(struct nan_psoc_priv_obj *psoc_obj,
 				      struct nan_callbacks *cb_obj)
+{
+}
+
+static inline
+void nan_register_local_ulw_cb(struct nan_psoc_priv_obj *psoc_obj,
+			       struct nan_callbacks *cb_obj)
 {
 }
 #endif
@@ -624,6 +638,7 @@ int ucfg_nan_register_hdd_callbacks(struct wlan_objmgr_psoc *psoc,
 
 	nan_register_ranging_report_cb(psoc_obj, cb_obj);
 	nan_register_nan_vdev_destroy_cb(psoc_obj, cb_obj);
+	nan_register_local_ulw_cb(psoc_obj, cb_obj);
 	nan_register_sr_concurrency_callback(psoc_obj, cb_obj);
 	nan_regiser_ndp_update_peer_bw_cb(psoc_obj, cb_obj);
 

@@ -3066,6 +3066,7 @@ static QDF_STATUS nan_discovery_test_config_req(struct nan_test_config_req *req)
 {
 	struct nan_psoc_priv_obj *psoc_nan_obj;
 	struct wlan_nan_tx_ops *tx_ops;
+	struct wlan_objmgr_vdev *vdev;
 
 	psoc_nan_obj = nan_get_psoc_priv_obj(req->psoc);
 	if (!psoc_nan_obj) {
@@ -3078,6 +3079,21 @@ static QDF_STATUS nan_discovery_test_config_req(struct nan_test_config_req *req)
 		nan_err("NAN Discovery tx op is NULL");
 		return QDF_STATUS_E_NULL_VALUE;
 	}
+
+	/*
+	 * The test config request may originate from any interface, but
+	 * FW expects it on the NAN discovery (NMI) vdev.
+	 */
+	vdev = wlan_objmgr_get_vdev_by_opmode_from_psoc(req->psoc,
+							QDF_NAN_DISC_MODE,
+							WLAN_NAN_ID);
+	if (!vdev) {
+		nan_err("NAN discovery vdev not found");
+		return QDF_STATUS_E_INVAL;
+	}
+
+	req->vdev_id = wlan_vdev_get_id(vdev);
+	wlan_objmgr_vdev_release_ref(vdev, WLAN_NAN_ID);
 
 	return tx_ops->nan_discovery_req_tx(req, NAN_TEST_CONFIG_REQ);
 }

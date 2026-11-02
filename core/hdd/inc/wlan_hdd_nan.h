@@ -224,5 +224,25 @@ int hdd_init_nan_data_mode(struct hdd_adapter *adapter);
  * Returns: 0 on success, negative error code on error
  */
 int hdd_ndi_start_bss_and_init(struct hdd_adapter *adapter);
+
+/**
+ * hdd_nan_set_local_ulw_config() - Process the NAN local ULW test config
+ * @hdd_ctx: HDD context
+ * @ulw_attr: nested QCA_WLAN_VENDOR_ATTR_WIFI_TEST_CONFIG_NAN_ULW_CONFIG
+ *
+ * Validate the nested attributes and send the request to the NAN component,
+ * which sends it to firmware on the NAN discovery (NMI) vdev irrespective of
+ * the interface the vendor command was received on.
+ *
+ * Return: 0 on success, negative errno on failure
+ */
+int hdd_nan_set_local_ulw_config(struct hdd_context *hdd_ctx,
+				 struct nlattr *ulw_attr);
+#else
+static inline int hdd_nan_set_local_ulw_config(struct hdd_context *hdd_ctx,
+					       struct nlattr *ulw_attr)
+{
+	return -EOPNOTSUPP;
+}
 #endif
 #endif /* __WLAN_HDD_NAN_H */
