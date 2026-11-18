@@ -16629,7 +16629,14 @@ void sme_reset_eht_caps(mac_handle_t mac_handle, uint8_t vdev_id)
 							       &val);
 	if (QDF_IS_STATUS_SUCCESS(status))
 		ucfg_mlme_set_bss_color_collision_det_sta(mac_ctx->psoc, val);
-	sme_config_ba_mode_all_vdevs(mac_handle, ba_mode_auto);
+	/*
+	 * Do not clobber a user/testbed configured ADDBA buffer size by
+	 * resetting BA mode to auto. sigma-dut may pack ADDBA_BUFF_SIZE and
+	 * SET_EHT_TESTBED_DEFAULTS=0 into the same vendor command, in which
+	 * case the configured BA mode would be reset in the same call.
+	 */
+	if (!mac_ctx->usr_cfg_ba_buff_size)
+		sme_config_ba_mode_all_vdevs(mac_handle, ba_mode_auto);
 	sme_set_mcs_15_tx_rx_disable(vdev_id);
 	wlan_mlme_set_btm_abridge_flag(mac_ctx->psoc, false);
 	wlan_mlme_set_eht_mld_id(mac_ctx->psoc, 0);
