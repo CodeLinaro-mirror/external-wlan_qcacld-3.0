@@ -1604,8 +1604,6 @@ ol_rx_peer_cleanup(struct ol_txrx_vdev_t *vdev, struct ol_txrx_peer_t *peer)
 	peer->last_deauth_rcvd = 0;
 	ol_rx_reorder_peer_cleanup(vdev, peer);
 
-	ol_peer_rx_tids_destroy(peer);
-
 	if (IS_MLO_OL_TXRX_MLD_PEER(peer))
 		ol_txrx_mld_peer_deinit_link_peers_info(peer);
 }

@@ -3349,6 +3349,15 @@ static inline void ol_txrx_peer_free_tids(ol_txrx_peer_handle peer)
 		return;
 
 	/*
+	 * In MLO, rx_tid is owned by the MLD peer and shared with its link
+	 * peers. Only the owner may walk/free it; a link peer tearing down
+	 * must leave it alone, otherwise it races the MLD peer's teardown
+	 * and frees/reads memory the MLD peer has already released.
+	 */
+	if (IS_MLO_OL_TXRX_LINK_PEER(peer))
+		return;
+
+	/*
 	 * 'array' is allocated in addba handler and is supposed to be
 	 * freed in delba handler. There is the case (for example, in
 	 * SSR) where delba handler is not called. Because array points
@@ -3561,16 +3570,6 @@ int ol_txrx_peer_release_ref(ol_txrx_peer_handle peer,
 			qdf_spin_unlock_bh(&pdev->peer_ref_mutex);
 		}
 
-		/*
-		 * release ref on mld_peer taken when this link peer was
-		 * attached to it (ol_txrx_link_peer_add_mld_peer). Must run
-		 * after peer_ref_mutex is released above: mld_peer release
-		 * re-enters ol_txrx_peer_release_ref() and takes the same
-		 * pdev-wide, non-recursive lock.
-		 */
-		if (IS_MLO_OL_TXRX_LINK_PEER(peer))
-			ol_txrx_link_peer_del_mld_peer(peer);
-
 		del_rc = qdf_atomic_read(&peer->del_ref_cnt);
 
 		ol_txrx_info_high("[%d][%d]: Deleting peer %pK ref_cnt -> %d del_ref_cnt -> %d %s",
@@ -3589,6 +3588,18 @@ int ol_txrx_peer_release_ref(ol_txrx_peer_handle peer,
 		ol_txrx_local_peer_id_free(pdev, peer);
 
 		ol_txrx_peer_free_tids(peer);
+
+		ol_peer_rx_tids_destroy(peer);
+
+		/*
+		 * release ref on mld_peer taken when this link peer was
+		 * attached to it (ol_txrx_link_peer_add_mld_peer). Must run
+		 * after peer_ref_mutex is released above: mld_peer release
+		 * re-enters ol_txrx_peer_release_ref() and takes the same
+		 * pdev-wide, non-recursive lock.
+		 */
+		if (IS_MLO_OL_TXRX_LINK_PEER(peer))
+			ol_txrx_link_peer_del_mld_peer(peer);
 
 		ol_txrx_dump_peer_access_list(peer);
 
