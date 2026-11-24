@@ -28,6 +28,7 @@
 #include "wlan_cm_roam_api.h"
 #include "wlan_mlme_api.h"
 #include "wlan_crypto_global_api.h"
+#include "ani_system_defs.h"
 #if defined(FEATURE_DENYLIST_MGR) && defined(WLAN_FEATURE_11BE_MLO)
 #include "wlan_dlm_api.h"
 #endif
@@ -3519,6 +3520,7 @@ extract_auth_offload_event_tlv(wmi_unified_t wmi_handle,
 {
 	wmi_roam_preauth_start_event_fixed_param *rso_auth_start_ev;
 	WMI_ROAM_PREAUTH_START_EVENTID_param_tlvs *param_buf;
+	uint32_t rsn_sel;
 
 	param_buf = (WMI_ROAM_PREAUTH_START_EVENTID_param_tlvs *)event;
 	if (!param_buf) {
@@ -3542,12 +3544,48 @@ extract_auth_offload_event_tlv(wmi_unified_t wmi_handle,
 	auth_event->akm = WLAN_RSN_SEL(rso_auth_start_ev->akm_suite_type);
 
 	auth_event->auth_algo = rso_auth_start_ev->auth_algo;
-	auth_event->pairwise_cipher =
-		wlan_crypto_rsn_suite_to_cipher((const uint8_t *)rso_auth_start_ev->pairwise_cipher);
-	auth_event->group_cipher =
-		wlan_crypto_rsn_suite_to_cipher((const uint8_t *)rso_auth_start_ev->group_cipher);
-	auth_event->group_mgmt_cipher =
-		wlan_crypto_rsn_suite_to_cipher((const uint8_t *)rso_auth_start_ev->group_mgmt_cipher);
+	/*
+	 * The cipher fields are populated by FW only for EPPKE/8021X_IN_AUTH
+	 * pre-auth and must be ignored for SAE, where FW may leave them
+	 * zero/invalid. For these auth types FW sends the IEEE cipher suite
+	 * type (e.g. WLAN_CSE_CCMP), whereas
+	 * wlan_crypto_rsn_suite_to_cipher() parses a 4-byte RSN suite selector
+	 * via LE_READ_4(). Build the selector with WLAN_RSN_SEL() and pass its
+	 * address, the same way akm is handled above.
+	 */
+	auth_event->pairwise_cipher = WLAN_CRYPTO_CIPHER_INVALID;
+	auth_event->group_cipher = WLAN_CRYPTO_CIPHER_INVALID;
+	auth_event->group_mgmt_cipher = WLAN_CRYPTO_CIPHER_INVALID;
+	if (auth_event->auth_algo == eSIR_AUTH_TYPE_EPPKE ||
+	    auth_event->auth_algo == eSIR_AUTH_TYPE_8021X_IN_AUTH) {
+		rsn_sel = WLAN_RSN_SEL(rso_auth_start_ev->pairwise_cipher);
+		auth_event->pairwise_cipher =
+			wlan_crypto_rsn_suite_to_cipher((const uint8_t *)&rsn_sel);
+		if (auth_event->pairwise_cipher >= WLAN_CRYPTO_CIPHER_INVALID) {
+			wmi_debug("Invalid pairwise cipher %u",
+				  auth_event->pairwise_cipher);
+			return QDF_STATUS_E_INVAL;
+		}
+
+		rsn_sel = WLAN_RSN_SEL(rso_auth_start_ev->group_cipher);
+		auth_event->group_cipher =
+			wlan_crypto_rsn_suite_to_cipher((const uint8_t *)&rsn_sel);
+		if (auth_event->group_cipher >= WLAN_CRYPTO_CIPHER_INVALID) {
+			wmi_debug("Invalid group cipher %u",
+				  auth_event->group_cipher);
+			return QDF_STATUS_E_INVAL;
+		}
+
+		rsn_sel = WLAN_RSN_SEL(rso_auth_start_ev->group_mgmt_cipher);
+		auth_event->group_mgmt_cipher =
+			wlan_crypto_rsn_suite_to_cipher((const uint8_t *)&rsn_sel);
+		if (auth_event->group_mgmt_cipher >=
+		    WLAN_CRYPTO_CIPHER_INVALID) {
+			wmi_debug("Invalid group mgmt cipher %u",
+				  auth_event->group_mgmt_cipher);
+			return QDF_STATUS_E_INVAL;
+		}
+	}
 
 	WMI_MAC_ADDR_TO_CHAR_ARRAY(&rso_auth_start_ev->candidate_ap_bssid,
 				   auth_event->ap_bssid.bytes);
