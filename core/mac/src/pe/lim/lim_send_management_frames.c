@@ -4166,6 +4166,7 @@ lim_send_auth_mgmt_frame(struct mac_context *mac_ctx,
 	bool challenge_req = false;
 	enum rateid min_rid = RATEID_DEFAULT;
 	uint16_t ch_freq_tx_frame = 0;
+	qdf_freq_t pre_auth_freq;
 	int8_t peer_rssi = 0;
 	uint8_t *mlo_ie_buf = NULL;
 	uint32_t mlo_ie_len = 0;
@@ -4485,14 +4486,23 @@ alloc_packet:
 	if (mac_ctx->auth_ack_status != LIM_ACK_RCD_FAILURE &&
 	    mac_ctx->auth_ack_status != LIM_TX_FAILED)
 		mac_ctx->auth_ack_status = LIM_ACK_NOT_RCD;
-	min_rid = lim_get_min_session_txrate(session, NULL);
-	peer_rssi = mac_ctx->lim.bss_rssi;
-	lim_diag_mgmt_tx_event_report(mac_ctx, mac_hdr,
-				      session, QDF_STATUS_SUCCESS, QDF_STATUS_SUCCESS);
-
 	if (session->ftPEContext.pFTPreAuthReq)
 		ch_freq_tx_frame = session->ftPEContext.
 				pFTPreAuthReq->pre_auth_channel_freq;
+
+	/*
+	 * For pre-auth, the frame is sent on the target AP channel, so
+	 * get the min rate based on that channel instead of current session.
+	 */
+	if (ch_freq_tx_frame) {
+		pre_auth_freq = ch_freq_tx_frame;
+		min_rid = lim_get_min_session_txrate(session, &pre_auth_freq);
+	} else {
+		min_rid = lim_get_min_session_txrate(session, NULL);
+	}
+	peer_rssi = mac_ctx->lim.bss_rssi;
+	lim_diag_mgmt_tx_event_report(mac_ctx, mac_hdr,
+				      session, QDF_STATUS_SUCCESS, QDF_STATUS_SUCCESS);
 
 	qdf_status = wma_tx_frameWithTxComplete(mac_ctx, packet,
 				 (uint16_t)frame_len,

@@ -259,8 +259,20 @@ void lim_perform_ft_pre_auth(struct mac_context *mac, QDF_STATUS status,
 		struct qdf_mac_addr *pre_auth_bssid = (struct qdf_mac_addr *)
 			pe_session->ftPEContext.pFTPreAuthReq->preAuthbssId;
 
-		lim_trigger_auth_req_sae(mac, pe_session, pre_auth_bssid);
-		return;
+		/*
+		 * Same as initial connection, if PMKSA is cached for the
+		 * target AP, skip SAE and use open auth, then reassoc
+		 * with the cached PMKID.
+		 */
+		if (!pe_session->is11Rconnection &&
+		    wlan_crypto_get_pmksa(pe_session->vdev, pre_auth_bssid)) {
+			pe_debug("PMKSA found for " QDF_MAC_ADDR_FMT ", skip SAE pre-auth",
+				 QDF_MAC_ADDR_REF(pre_auth_bssid->bytes));
+		} else {
+			lim_trigger_auth_req_sae(mac, pe_session,
+						 pre_auth_bssid);
+			return;
+		}
 	}
 	pe_debug("Entered wait auth2 state for FT (old session %pK)",
 			pe_session);

@@ -9985,6 +9985,7 @@ enum rateid lim_get_min_session_txrate(struct pe_session *session,
 	enum rateid rid = RATEID_DEFAULT;
 	uint8_t min_rate = SIR_MAC_RATE_54;
 	tSirMacRateSet *rateset;
+	tSirMacRateSet pre_auth_rateset;
 	qdf_freq_t op_freq;
 
 	if (!session)
@@ -9997,10 +9998,15 @@ enum rateid lim_get_min_session_txrate(struct pe_session *session,
 			 *pre_auth_freq);
 		if (*pre_auth_freq &&
 		    !lim_is_enable_he_mcs0_for_6ghz_mgmt(session,
-							*pre_auth_freq))
-				lim_get_basic_rates(rateset, *pre_auth_freq);
-		else
+							*pre_auth_freq)) {
+			/* Don't overwrite the rate set of current session */
+			qdf_mem_zero(&pre_auth_rateset,
+				     sizeof(pre_auth_rateset));
+			lim_get_basic_rates(&pre_auth_rateset, *pre_auth_freq);
+			rateset = &pre_auth_rateset;
+		} else {
 			return rid;
+		}
 	}
 
 	op_freq = wlan_get_operation_chan_freq(session->vdev);
