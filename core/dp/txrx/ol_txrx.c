@@ -3769,6 +3769,17 @@ static QDF_STATUS ol_txrx_peer_detach(struct cdp_soc_t *soc_hdl,
 	ol_txrx_peer_mlo_delete(peer);
 
 	/*
+	 * Move peer_id refs to del_peer_id refs so any late PEER_UNMAP from FW
+	 * goes through the del_peer path in ol_rx_peer_unmap_handler, which
+	 * frees the peer directly without accessing peer->vdev->pdev.
+	 * This prevents use-after-free when the vdev is freed before PEER_UNMAP
+	 * arrives over SDIO.  Called after ol_txrx_peer_mlo_delete so that MLO
+	 * link/MLD relationship teardown completes before we clear
+	 * peer_id_to_obj_map; safe for all peer types.
+	 */
+	ol_txrx_peer_remove_obj_map_entries(pdev, peer);
+
+	/*
 	 * set delete_in_progress to identify that wma
 	 * is waiting for unmap massage for this peer
 	 */
