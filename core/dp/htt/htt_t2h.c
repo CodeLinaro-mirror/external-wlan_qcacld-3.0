@@ -194,11 +194,15 @@ static int htt_t2h_adjust_bus_target_delta(struct htt_pdev_t *pdev,
 					   int32_t htt_credit_delta)
 {
 	if (pdev->cfg.is_high_latency && !pdev->cfg.default_tx_comp_req) {
-		HTT_TX_MUTEX_ACQUIRE(&pdev->credit_mutex);
-		qdf_atomic_add(htt_credit_delta,
-			       &pdev->htt_tx_credit.target_delta);
-		htt_credit_delta = htt_tx_credit_update(pdev);
-		HTT_TX_MUTEX_RELEASE(&pdev->credit_mutex);
+		if (!pdev->cfg.credit_update_enabled) {
+			htt_credit_delta = 0;
+		} else {
+			HTT_TX_MUTEX_ACQUIRE(&pdev->credit_mutex);
+			qdf_atomic_add(htt_credit_delta,
+					&pdev->htt_tx_credit.target_delta);
+			htt_credit_delta = htt_tx_credit_update(pdev);
+			HTT_TX_MUTEX_RELEASE(&pdev->credit_mutex);
+		}
 	}
 	return htt_credit_delta;
 }
