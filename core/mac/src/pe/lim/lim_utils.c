@@ -10877,7 +10877,7 @@ bool lim_is_csa_tx_pending(uint8_t vdev_id)
 
 	if (session->dfsIncludeChanSwIe &&
 	    ((session->gLimChannelSwitch.switchCount ==
-	     ch_switch_info->sap_ch_switch_beacon_cnt) ||
+	     ch_switch_info->sap_ch_switch_beacon_cnt) &&
 	     csa_tx_offload)) {
 		return true;
 	}
@@ -10988,8 +10988,9 @@ void lim_process_ap_ecsa_timeout(void *data)
 
 	mac_ctx = session->mac_ctx;
 
-	if (!session->dfsIncludeChanSwIe) {
-		pe_debug("session->dfsIncludeChanSwIe/chWidthUpdateIncludeChanSwIe not set  DBLG %d value %d", session->dfsIncludeChanSwIe, session->bw_update_include_ch_sw_ie);
+	if (!session->dfsIncludeChanSwIe &&
+	    !session->bw_update_include_ch_sw_ie) {
+		pe_debug("session->dfsIncludeChanSwIe/chWidthUpdateIncludeChanSwIe not set");
 		return;
 	}
 
