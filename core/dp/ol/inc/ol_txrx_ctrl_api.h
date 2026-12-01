@@ -126,6 +126,7 @@ ol_txrx_peer_update(ol_txrx_vdev_handle data_vdev, uint8_t *peer_mac,
  */
 void
 ol_txrx_peer_tid_unpause(ol_txrx_peer_handle data_peer, int tid);
+void ol_txrx_peer_tid_pause(ol_txrx_peer_handle peer, int tid);
 
 
 /**

@@ -607,11 +607,17 @@ ol_tx_classify(
 		 * goes into, then fill in the peer ID for the entries in the
 		 * txq when the peer_map event provides the peer ID, and then
 		 * unpause the txq.
+		 *
+		 * On HL (SDIO), peer_map takes ~20 ms after peer_attach.
+		 * The TID queues are paused during this window; suppress the
+		 * log to avoid a wlan_panic_on_excessive_logging trigger.
 		 */
 		if (tx_msdu_info->htt.info.peer_id == HTT_INVALID_PEER_ID) {
 			if (peer) {
-				ol_txrx_info("remove the peer for invalid peer_id %pK",
-					     peer);
+				if (txq->flag != ol_tx_queue_paused)
+					ol_txrx_info(
+					"remove the peer for invalid peer_id %pK",
+					peer);
 				/* remove the peer reference added above */
 				ol_txrx_peer_release_ref
 						(peer,

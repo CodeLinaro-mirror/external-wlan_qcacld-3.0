@@ -983,39 +983,28 @@ ol_rx_peer_map_handler(ol_txrx_pdev_handle pdev,
                 return;
 	}
 
-	if (!tx_ready) {
-		struct ol_txrx_peer_t *peer;
+	if (tx_ready) {
+		int i;
 
-		peer = ol_txrx_peer_find_by_id(pdev, peer_id);
-		if (!peer) {
-			/* ol_txrx_peer_detach called before peer map arrived*/
-			return;
-		} else {
-			if (tx_ready) {
-				int i;
+		/* unpause all tx queues now, since the
+		 * target is ready
+		 */
+		for (i = 0; i < QDF_ARRAY_SIZE(peer->txqs); i++)
+			ol_txrx_peer_tid_unpause(peer, i);
 
-				/* unpause all tx queues now, since the
-				 * target is ready
-				 */
-				for (i = 0; i < QDF_ARRAY_SIZE(peer->txqs);
-									i++)
-					ol_txrx_peer_tid_unpause(peer, i);
+	} else {
+		/* walk through paused mgmt queue,
+		 * update tx descriptors
+		 */
+		ol_tx_queue_decs_reinit(peer, peer_id);
 
-			} else {
-				/* walk through paused mgmt queue,
-				 * update tx descriptors
-				 */
-				ol_tx_queue_decs_reinit(peer, peer_id);
-
-				/* keep non-mgmt tx queues paused until assoc
-				 * is finished tx queues were paused in
-				 * ol_txrx_peer_attach
-				 */
-				/* unpause tx mgmt queue */
-				ol_txrx_peer_tid_unpause(peer,
-							 HTT_TX_EXT_TID_MGMT);
-			}
-		}
+		/* keep non-mgmt tx queues paused until assoc
+		 * is finished tx queues were paused in
+		 * ol_txrx_peer_attach
+		 */
+		/* unpause tx mgmt queue */
+		ol_txrx_peer_tid_unpause(peer,
+					 HTT_TX_EXT_TID_MGMT);
 	}
 }
 

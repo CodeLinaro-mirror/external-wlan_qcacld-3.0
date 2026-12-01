@@ -2620,6 +2620,10 @@ ol_txrx_peer_attach(struct cdp_soc_t *soc_hdl, uint8_t vdev_id,
 	ol_txrx_peer_unmap_track_cookie_init(pdev, peer);
 	peer->valid = 1;
 
+#if defined(CONFIG_HL_SUPPORT)
+	for (i = 0; i < QDF_ARRAY_SIZE(peer->txqs); i++)
+		ol_txrx_peer_tid_pause(peer, i);
+#endif
 	/* add this peer into the vdev's list */
 	ol_txrx_peer_vdev_list_add(pdev, vdev, peer);
 
