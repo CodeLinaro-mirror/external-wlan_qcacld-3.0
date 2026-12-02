@@ -28196,7 +28196,6 @@ int wlan_hdd_cfg80211_init(struct device *dev,
 
 	wiphy->vendor_events = wlan_hdd_cfg80211_vendor_events;
 	wiphy->n_vendor_events = ARRAY_SIZE(wlan_hdd_cfg80211_vendor_events);
-	wiphy->features |= NL80211_FEATURE_FULL_AP_CLIENT_STATE;
 
 #ifdef QCA_HT_2040_COEX
 	wiphy->features |= NL80211_FEATURE_AP_MODE_CHAN_WIDTH_CHANGE;
