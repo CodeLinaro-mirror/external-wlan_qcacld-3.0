@@ -4060,6 +4060,7 @@ QDF_STATUS wma_vdev_pre_start(uint8_t vdev_id, bool restart)
 	QDF_STATUS status;
 	enum coex_btc_chain_mode btc_chain_mode;
 	struct wlan_mlme_qos *qos_aggr;
+	uint32_t tx_aggr_size, rx_aggr_size;
 	uint8_t amsdu_val;
 
 	if (!wma || !mac_ctx)
@@ -4171,10 +4172,24 @@ QDF_STATUS wma_vdev_pre_start(uint8_t vdev_id, bool restart)
 	if (!mlo_mgr_optimized_link_switch_in_progress(wma->psoc,
 						       vdev)) {
 		qos_aggr = &mac_ctx->mlme_cfg->qos_mlme_params;
+		tx_aggr_size = qos_aggr->tx_aggregation_size;
+		rx_aggr_size = qos_aggr->rx_aggregation_size;
+
+		/*
+		 * A user/testbed configured ADDBA buffer size must survive
+		 * VDEV_START. Without this the INI default re-pushed here
+		 * overrides it and FW builds the ADDBA request with the INI
+		 * size instead of the configured one.
+		 */
+		if (mac_ctx->usr_cfg_ba_buff_size) {
+			tx_aggr_size = mac_ctx->usr_cfg_ba_buff_size;
+			rx_aggr_size = mac_ctx->usr_cfg_ba_buff_size;
+		}
+
 		status = wma_set_tx_rx_aggr_size(
 					vdev_id,
-					qos_aggr->tx_aggregation_size,
-					qos_aggr->rx_aggregation_size,
+					tx_aggr_size,
+					rx_aggr_size,
 					WMI_VDEV_CUSTOM_AGGR_TYPE_AMPDU);
 		if (QDF_IS_STATUS_ERROR(status))
 			wma_err("failed to set aggregation sizes(status = %d)",
