@@ -3023,7 +3023,7 @@ os_if_nan_dfs_channel_availability_handler(
 	struct vdev_osif_priv *osif_priv;
 	struct wireless_dev *wdev;
 	enum nl80211_channel_evac_reason reason;
-	struct cfg80211_chan_def chandef;
+	struct cfg80211_chan_def chandef = {0};
 
 	if (!vdev || !event) {
 		osif_err("Invalid parameters");

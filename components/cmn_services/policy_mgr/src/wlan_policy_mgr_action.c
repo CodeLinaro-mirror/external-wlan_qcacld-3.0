@@ -2860,6 +2860,15 @@ policy_mgr_sta_post_disconnect_conc_check(struct wlan_objmgr_psoc *psoc)
 				sap_info->vdev_id,
 				CSA_REASON_CONCURRENT_NAN_EVENT);
 
+		/*
+		 * The STA that owned the DFS channel is gone, so the NAN SAP
+		 * must vacate the DFS channel within the DFS vacate time. Use
+		 * a one-time CSA count of 1 instead of the INI default.
+		 */
+		if (wlan_reg_is_dfs_for_freq(pm_ctx->pdev, sap_info->freq) &&
+		    pm_ctx->sme_cbacks.sme_change_sap_csa_count)
+			pm_ctx->sme_cbacks.sme_change_sap_csa_count(1);
+
 		status = policy_mgr_change_sap_channel_with_csa(
 				psoc, sap_info->vdev_id,
 				nan_freq_2g,

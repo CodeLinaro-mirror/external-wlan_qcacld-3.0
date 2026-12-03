@@ -11619,6 +11619,7 @@ static void lim_process_sme_dfs_csa_ie_request(struct mac_context *mac_ctx,
 	uint32_t target_ch_freq;
 	uint16_t punct_bitmap;
 	bool is_vdev_ll_lt_sap = false;
+	struct sap_ch_switch_info *sap_ch_sw_info;
 
 	if (!msg_buf) {
 		pe_err("Buffer is Pointing to NULL");
@@ -11741,6 +11742,16 @@ static void lim_process_sme_dfs_csa_ie_request(struct mac_context *mac_ctx,
 	} else {
 		session_entry->gLimChannelSwitch.switchCount =
 			dfs_csa_ie_req->ch_switch_beacon_cnt;
+		/*
+		 * Keep the SAP channel switch info in sync with the effective
+		 * beacon count (it may be overridden by a one-time CSA count),
+		 * as lim_is_csa_tx_pending() and the CSA timeout handling
+		 * compare switchCount against it.
+		 */
+		sap_ch_sw_info = wlan_get_sap_ch_sw_info(session_entry->vdev);
+		if (sap_ch_sw_info)
+			sap_ch_sw_info->sap_ch_switch_beacon_cnt =
+				dfs_csa_ie_req->ch_switch_beacon_cnt;
 		if (!mac_ctx->sap.SapDfsInfo.disable_dfs_ch_switch)
 			session_entry->gLimChannelSwitch.switchMode =
 					dfs_csa_ie_req->ch_switch_mode;
