@@ -8296,6 +8296,34 @@ hdd_create_p2p_device_vdev_during_sta_vdev_destroy(struct hdd_context *hdd_ctx)
 	}
 }
 
+/*
+ * Every NDP adds a policy_mgr connection row for the NDI vdev (see
+ * ndi_update_policy_mgr_conn_table() in nan_main.c) and nothing else removes
+ * it. Release the rows here, while the vdev id is still valid: the teardown
+ * that follows clears the adapter's vdev id.
+ */
+static void hdd_ndi_release_policy_rows(struct hdd_context *hdd_ctx,
+					uint8_t vdev_id)
+{
+	enum policy_mgr_con_mode pm_mode;
+	int released = 0;
+	int i;
+
+	pm_mode = policy_mgr_qdf_opmode_to_pm_con_mode(hdd_ctx->psoc,
+						       QDF_NDI_MODE, vdev_id);
+	for (i = 0; i <= MAX_NUMBER_OF_CONC_CONNECTIONS; i++) {
+		if (QDF_IS_STATUS_ERROR(
+			policy_mgr_check_conn_with_mode_and_vdev_id(
+				hdd_ctx->psoc, pm_mode, vdev_id)))
+			break;
+		policy_mgr_decr_session_set_pcl(hdd_ctx->psoc, QDF_NDI_MODE,
+						vdev_id);
+		released++;
+	}
+	hdd_debug("vdev %d: released %d NDI policy_mgr row(s)", vdev_id,
+		  released);
+}
+
 int hdd_vdev_destroy(struct wlan_hdd_link_info *link_info)
 {
 	int ret;
@@ -8325,6 +8353,8 @@ int hdd_vdev_destroy(struct wlan_hdd_link_info *link_info)
 		return -EINVAL;
 	}
 	op_mode = wlan_vdev_mlme_get_opmode(vdev);
+	if (op_mode == QDF_NDI_MODE)
+		hdd_ndi_release_policy_rows(hdd_ctx, vdev_id);
 
 	hdd_stop_last_active_connection(hdd_ctx, vdev);
 	hdd_check_wait_for_hw_mode_completion(hdd_ctx);
@@ -9142,6 +9172,11 @@ void hdd_deinit_adapter(struct hdd_context *hdd_ctx,
 
 	hdd_wext_unregister(adapter->dev, rtnl_held);
 	hdd_deinit_session(adapter);
+
+	/* Reverse of hdd_init_nan_data_mode: the NDI vdev is destroyed last */
+	if (WLAN_HDD_IS_NDI(adapter))
+		hdd_vdev_destroy(adapter->deflink);
+
 	hdd_exit();
 }
 
