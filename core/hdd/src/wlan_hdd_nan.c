@@ -645,6 +645,20 @@ static void hdd_nan_merge_he_strict(const struct ieee80211_sta_he_cap *he2,
 		out->he_cap_elem.phy_cap_info[0] |=
 			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G;
 
+	/*
+	 * 160 MHz in 5 GHz: advertise when 40/80 MHz is advertised and every
+	 * enabled 5/6 GHz band supports 160 MHz. 80+80 MHz is not advertised.
+	 */
+	if ((v5 || v6) &&
+	    (out->he_cap_elem.phy_cap_info[0] &
+	     IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G) &&
+	    (!v5 || (he5->he_cap_elem.phy_cap_info[0] &
+		     IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G)) &&
+	    (!v6 || (he6->he_cap_elem.phy_cap_info[0] &
+		     IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G)))
+		out->he_cap_elem.phy_cap_info[0] |=
+			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G;
+
 	/* PPE thresholds are not advertised */
 	out->he_cap_elem.phy_cap_info[6] &=
 		~IEEE80211_HE_PHY_CAP6_PPE_THRESHOLD_PRESENT;
@@ -658,12 +672,13 @@ static void hdd_nan_merge_he_strict(const struct ieee80211_sta_he_cap *he2,
 		v2 ? he2->he_mcs_nss_supp.tx_mcs_80 : 0, v2,
 		v5 ? he5->he_mcs_nss_supp.tx_mcs_80 : 0, v5,
 		v6 ? he6->he_mcs_nss_supp.tx_mcs_80 : 0, v6);
+	/* 2.4 GHz has no 160 MHz MCS map: merge 160 MHz from 5/6 GHz only */
 	out->he_mcs_nss_supp.rx_mcs_160 = hdd_nan_he_merge_mcs_map(
-		v2 ? he2->he_mcs_nss_supp.rx_mcs_160 : 0, v2,
+		0, false,
 		v5 ? he5->he_mcs_nss_supp.rx_mcs_160 : 0, v5,
 		v6 ? he6->he_mcs_nss_supp.rx_mcs_160 : 0, v6);
 	out->he_mcs_nss_supp.tx_mcs_160 = hdd_nan_he_merge_mcs_map(
-		v2 ? he2->he_mcs_nss_supp.tx_mcs_160 : 0, v2,
+		0, false,
 		v5 ? he5->he_mcs_nss_supp.tx_mcs_160 : 0, v5,
 		v6 ? he6->he_mcs_nss_supp.tx_mcs_160 : 0, v6);
 	out->he_mcs_nss_supp.rx_mcs_80p80 = hdd_nan_he_merge_mcs_map(
@@ -757,6 +772,11 @@ static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
 		return;
 	}
 
+	/* EHT is advertised only together with the merged HE capabilities */
+	if (!hdd_ctx->nan_caps.he.has_he) {
+		eht->has_eht = false;
+		return;
+	}
 	eht->has_eht = true;
 
 	/*
@@ -796,9 +816,16 @@ static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
 	copy_phy = QDF_MIN((uint32_t)sizeof(eht->eht_cap_elem.phy_cap_info), 9U);
 	qdf_mem_copy(eht->eht_cap_elem.phy_cap_info, payload + 2, copy_phy);
 
-	/* NAN schedules use at most 80 MHz; PPE thresholds not advertised */
-	eht->eht_cap_elem.phy_cap_info[0] &=
-		~IEEE80211_EHT_PHY_CAP0_320MHZ_IN_6GHZ;
+	/*
+	 * 320 MHz in 6 GHz: advertise only when 6 GHz is enabled for NAN and the
+	 * merged HE advertises 160 MHz (the MCS map is laid out in order 80, 160,
+	 * 320, so 320 MHz needs the 160 MHz map).
+	 */
+	if (!enable_6g ||
+	    !(hdd_ctx->nan_caps.he.he_cap_elem.phy_cap_info[0] &
+	      IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G))
+		eht->eht_cap_elem.phy_cap_info[0] &=
+			~IEEE80211_EHT_PHY_CAP0_320MHZ_IN_6GHZ;
 	eht->eht_cap_elem.phy_cap_info[5] &=
 		~IEEE80211_EHT_PHY_CAP5_PPE_THRESHOLD_PRESENT;
 
@@ -826,6 +853,33 @@ static void hdd_nan_populate_eht_caps(struct hdd_context *hdd_ctx,
 		eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs13_max_nss =
 			(cfg->eht_cap.bw_le_80_rx_max_nss_for_mcs_12_and_13 & 0x0f) |
 			((cfg->eht_cap.bw_le_80_tx_max_nss_for_mcs_12_and_13 << 4) & 0xf0);
+
+		/* BW 160 MHz map: when the merged HE advertises 160 MHz */
+		if (hdd_ctx->nan_caps.he.he_cap_elem.phy_cap_info[0] &
+		    IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G) {
+			eht->eht_mcs_nss_supp.bw._160.rx_tx_mcs9_max_nss =
+				(cfg->eht_cap.bw_160_rx_max_nss_for_mcs_0_to_9 & 0x0f) |
+				((cfg->eht_cap.bw_160_tx_max_nss_for_mcs_0_to_9 << 4) & 0xf0);
+			eht->eht_mcs_nss_supp.bw._160.rx_tx_mcs11_max_nss =
+				(cfg->eht_cap.bw_160_rx_max_nss_for_mcs_10_and_11 & 0x0f) |
+				((cfg->eht_cap.bw_160_tx_max_nss_for_mcs_10_and_11 << 4) & 0xf0);
+			eht->eht_mcs_nss_supp.bw._160.rx_tx_mcs13_max_nss =
+				(cfg->eht_cap.bw_160_rx_max_nss_for_mcs_12_and_13 & 0x0f) |
+				((cfg->eht_cap.bw_160_tx_max_nss_for_mcs_12_and_13 << 4) & 0xf0);
+		}
+		/* BW 320 MHz map: when the EHT PHY caps advertise 320 MHz in 6 GHz */
+		if (eht->eht_cap_elem.phy_cap_info[0] &
+		    IEEE80211_EHT_PHY_CAP0_320MHZ_IN_6GHZ) {
+			eht->eht_mcs_nss_supp.bw._320.rx_tx_mcs9_max_nss =
+				(cfg->eht_cap.bw_320_rx_max_nss_for_mcs_0_to_9 & 0x0f) |
+				((cfg->eht_cap.bw_320_tx_max_nss_for_mcs_0_to_9 << 4) & 0xf0);
+			eht->eht_mcs_nss_supp.bw._320.rx_tx_mcs11_max_nss =
+				(cfg->eht_cap.bw_320_rx_max_nss_for_mcs_10_and_11 & 0x0f) |
+				((cfg->eht_cap.bw_320_tx_max_nss_for_mcs_10_and_11 << 4) & 0xf0);
+			eht->eht_mcs_nss_supp.bw._320.rx_tx_mcs13_max_nss =
+				(cfg->eht_cap.bw_320_rx_max_nss_for_mcs_12_and_13 & 0x0f) |
+				((cfg->eht_cap.bw_320_tx_max_nss_for_mcs_12_and_13 << 4) & 0xf0);
+		}
 
 		hdd_debug("NAN EHT MCS/NSS (<=80MHz): mcs0-9=0x%02x mcs10-11=0x%02x mcs12-13=0x%02x (rx_nss[3:0] tx_nss[7:4])",
 			  eht->eht_mcs_nss_supp.bw._80.rx_tx_mcs9_max_nss,
